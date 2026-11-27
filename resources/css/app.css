@@ -1,0 +1,74 @@
+@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { @apply scroll-smooth; }
+  body {
+    @apply font-sans text-slate-800 bg-white antialiased;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+  h1, h2, h3, h4, h5, h6 { @apply font-bold leading-snug text-slate-900; }
+}
+
+@layer components {
+  .container {
+    @apply max-w-7xl mx-auto px-4 sm:px-6 lg:px-8;
+  }
+
+  /* Tiêu đề chuyên mục phong cách báo chí / cổng thông tin đại học truyền thống (gạch chân 2 tầng tinh tế, không dùng thanh dọc công nghiệp) */
+  .portal-heading {
+    @apply flex items-baseline justify-between border-b border-slate-200 mb-6;
+  }
+  .portal-heading-title {
+    @apply relative inline-block text-lg sm:text-xl font-bold tracking-tight text-[#003876] pb-2.5 -mb-px border-b-2 border-[#003876];
+  }
+
+  .section-title {
+    @apply text-2xl sm:text-3xl font-bold text-[#003876] tracking-tight mb-2;
+  }
+  .section-subtitle {
+    @apply text-slate-600 text-base mb-8;
+  }
+
+  /* Khung nội dung phẳng, thanh lịch */
+  .card {
+    @apply bg-white rounded border border-slate-200 overflow-hidden transition-colors duration-150 hover:border-slate-300;
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center gap-2 bg-[#003876] hover:bg-[#002855] text-white font-semibold px-5 py-2.5 rounded transition-colors duration-150 text-sm;
+  }
+  .btn-accent {
+    @apply inline-flex items-center gap-2 bg-[#f37021] hover:bg-[#d95f16] text-white font-semibold px-5 py-2.5 rounded transition-colors duration-150 text-sm;
+  }
+  .btn-outline {
+    @apply inline-flex items-center gap-2 border border-[#003876] text-[#003876] hover:bg-[#003876] hover:text-white font-semibold px-5 py-2.5 rounded transition-colors duration-150 text-sm;
+  }
+  .btn-white {
+    @apply inline-flex items-center gap-2 bg-white text-[#003876] hover:bg-slate-100 font-semibold px-5 py-2.5 rounded transition-colors duration-150 text-sm;
+  }
+
+  .badge {
+    @apply inline-flex items-center text-xs font-medium px-2 py-0.5 rounded-sm;
+  }
+  .badge-blue  { @apply badge bg-slate-100 text-[#003876]; }
+  .badge-green { @apply badge bg-emerald-50 text-emerald-800; }
+  .badge-amber { @apply badge bg-amber-50 text-[#b45309]; }
+  .badge-orange { @apply badge bg-orange-50 text-[#c2410c]; }
+  .badge-new   { @apply badge bg-[#f37021] text-white uppercase tracking-wider text-[10px] px-1.5 py-0.5; }
+
+  /* Thanh menu ngang chuẩn cổng thông tin Đại học Thành Đô */
+  .nav-link {
+    @apply text-white/95 hover:text-white hover:bg-[#0054a6] font-semibold uppercase text-xs tracking-wide px-3.5 py-3.5 transition-colors duration-150 border-b-2 border-transparent whitespace-nowrap;
+  }
+  .nav-link.active {
+    @apply text-white bg-[#0054a6] border-[#fbbf24];
+  }
+
+  .input-field {
+    @apply w-full bg-white border border-slate-300 rounded px-3.5 py-2.5 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#003876] focus:border-[#003876] transition;
+  }
+}

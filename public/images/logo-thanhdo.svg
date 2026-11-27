@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Logo Trường Đại học Thành Đô">
+  <defs>
+    <linearGradient id="tduBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#004a99" />
+      <stop offset="100%" stop-color="#002d62" />
+    </linearGradient>
+    <linearGradient id="tduGold" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fbbf24" />
+      <stop offset="100%" stop-color="#f37021" />
+    </linearGradient>
+    <path id="topArc" d="M 32,120 A 88,88 0 1,1 208,120" />
+    <path id="bottomArc" d="M 208,120 A 88,88 0 1,1 32,120" />
+  </defs>
+
+  <!-- Vòng tròn nền ngoài -->
+  <circle cx="120" cy="120" r="116" fill="#ffffff" stroke="#003876" stroke-width="6" />
+  <circle cx="120" cy="120" r="106" fill="none" stroke="#f37021" stroke-width="2.5" />
+
+  <!-- Vành đai chữ xanh dương truyền thống -->
+  <circle cx="120" cy="120" r="102" fill="url(#tduBlue)" />
+  <circle cx="120" cy="120" r="72" fill="#ffffff" stroke="#fbbf24" stroke-width="2.5" />
+
+  <!-- Chữ vòng cung: ĐẠI HỌC THÀNH ĐÔ - THANH DO UNIVERSITY -->
+  <text fill="#ffffff" font-family="'Be Vietnam Pro', Arial, sans-serif" font-size="13.5" font-weight="800" letter-spacing="1.6">
+    <textPath href="#topArc" startOffset="50%" text-anchor="middle">ĐẠI HỌC THÀNH ĐÔ</textPath>
+  </text>
+  <text fill="#fbbf24" font-family="'Be Vietnam Pro', Arial, sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.2">
+    <textPath href="#bottomArc" startOffset="50%" text-anchor="middle">★ THANH DO UNIVERSITY ★</textPath>
+  </text>
+
+  <!-- Bông hoa sen 6 cánh (Tượng trưng 6 khối ngành đào tạo trụ cột) -->
+  <g transform="translate(120, 116)">
+    <!-- Cánh ngoài trái & phải -->
+    <path d="M -6,12 C -36,6 -48,-16 -34,-34 C -20,-28 -10,-10 -6,12 Z" fill="#0054a6" opacity="0.85" />
+    <path d="M 6,12 C 36,6 48,-16 34,-34 C 20,-28 10,-10 6,12 Z" fill="#0054a6" opacity="0.85" />
+    <!-- Cánh giữa trái & phải -->
+    <path d="M -4,10 C -26,-4 -30,-30 -16,-46 C -6,-34 -2,-12 -4,10 Z" fill="#003876" />
+    <path d="M 4,10 C 26,-4 30,-30 16,-46 C 6,-34 2,-12 4,10 Z" fill="#003876" />
+    <!-- 2 Cánh trung tâm kết hợp ngòi bút vươn cao -->
+    <path d="M 0,10 C -14,-10 -14,-38 0,-54 C 14,-38 14,-10 0,10 Z" fill="url(#tduGold)" />
+    <!-- Đường rãnh ngòi bút học thuật ở tâm hoa sen -->
+    <line x1="0" y1="-50" x2="0" y2="-12" stroke="#ffffff" stroke-width="2" stroke-linecap="round" />
+    <circle cx="0" cy="-12" r="2.8" fill="#ffffff" />
+
+    <!-- Nghiên mực ở trung tâm -->
+    <path d="M -18,12 L 18,12 L 14,19 L -14,19 Z" fill="#f37021" />
+
+    <!-- Quyển sách mở ở phần đế (Nền tảng tri thức) -->
+    <path d="M 0,22 C -16,17 -34,19 -46,27 L -46,38 C -34,30 -16,28 0,34 C 16,28 34,30 46,38 L 46,27 C 34,19 16,17 0,22 Z" fill="#003876" />
+    <path d="M 0,25 C -15,20 -31,22 -42,29 L -42,33 C -31,26 -15,24 0,30 C 15,24 31,26 42,33 L 42,29 C 31,22 15,20 0,25 Z" fill="#ffffff" />
+
+    <!-- Năm thành lập 2004 -->
+    <text x="0" y="51" text-anchor="middle" fill="#003876" font-family="'Be Vietnam Pro', Arial, sans-serif" font-size="11.5" font-weight="800" letter-spacing="1">2004</text>
+  </g>
+</svg>
