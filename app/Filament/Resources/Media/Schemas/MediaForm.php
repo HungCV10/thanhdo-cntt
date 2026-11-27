@@ -23,6 +23,7 @@ class MediaForm
                     ->label('Tệp hình ảnh')
                     ->image()
                     ->required()
+                    ->disk('public')
                     ->directory('media')
                     ->columnSpanFull(),
             ]);

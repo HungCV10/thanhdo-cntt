@@ -1,3 +1,11 @@
+@php
+    $sitePhilosophy  = \App\Models\SiteSetting::get('philosophy', 'Trí – Năng – Nhân – Hòa');
+    $siteAddress     = \App\Models\SiteSetting::get('address', 'Km15, Quốc lộ 32, Kim Chung, Hoài Đức, Hà Nội');
+    $sitePhone       = \App\Models\SiteSetting::get('phone', '(+84) 934 078 668 | (024) 3386 1601');
+    $siteEmail       = \App\Models\SiteSetting::get('email', 'daihocthanhdo@thanhdouni.edu.vn');
+    $siteWebsite     = \App\Models\SiteSetting::get('website', 'https://thanhdo.edu.vn');
+    $siteWebsiteHost = preg_replace('#^https?://#', '', rtrim((string) $siteWebsite, '/'));
+@endphp
 <!DOCTYPE html>
 <html lang="vi" class="scroll-smooth">
 <head>
@@ -33,30 +41,30 @@
     <div class="bg-[#002855] text-slate-200 text-xs border-b border-white/10">
         <div class="container flex items-center justify-between h-9 gap-4">
             <div class="flex items-center gap-3 min-w-0 truncate">
-                <a href="https://thanhdo.edu.vn" target="_blank" rel="noopener" class="hover:text-white flex items-center gap-1.5 font-semibold text-[#fbbf24] shrink-0">
+                <a href="{{ $siteWebsite }}" target="_blank" rel="noopener" class="hover:text-white flex items-center gap-1.5 font-semibold text-[#fbbf24] shrink-0">
                     <i class="fa-solid fa-building-columns text-[11px]"></i>
-                    <span>Trường Đại học Thành Đô (thanhdo.edu.vn)</span>
+                    <span>Trường Đại học Thành Đô ({{ $siteWebsiteHost }})</span>
                 </a>
                 <span class="text-white/20 hidden md:inline">|</span>
                 <span class="hidden md:inline text-slate-300 truncate">
-                    Triết lý giáo dục: <strong class="text-white font-semibold">Trí – Năng – Nhân – Hòa</strong>
+                    Triết lý giáo dục: <strong class="text-white font-semibold">{{ $sitePhilosophy }}</strong>
                 </span>
             </div>
 
             <div class="flex items-center gap-3.5 shrink-0 text-slate-300">
                 <span class="hidden xl:inline-flex items-center gap-1.5">
                     <i class="fa-solid fa-location-dot text-[#f37021] text-[11px]"></i>
-                    <span>Km15, QL32, Kim Chung, Hoài Đức, Hà Nội</span>
+                    <span>{{ $siteAddress }}</span>
                 </span>
                 <span class="hidden xl:inline text-white/20">|</span>
                 <span class="inline-flex items-center gap-1.5">
                     <i class="fa-solid fa-phone text-[#fbbf24] text-[11px]"></i>
-                    <span>0934 078 668 – (024) 3386 1601</span>
+                    <span>{{ $sitePhone }}</span>
                 </span>
                 <span class="hidden lg:inline text-white/20">|</span>
-                <a href="mailto:daihocthanhdo@thanhdouni.edu.vn" class="hidden lg:inline-flex items-center gap-1.5 hover:text-white transition-colors">
+                <a href="mailto:{{ $siteEmail }}" class="hidden lg:inline-flex items-center gap-1.5 hover:text-white transition-colors">
                     <i class="fa-regular fa-envelope text-[#fbbf24] text-[11px]"></i>
-                    <span>daihocthanhdo@thanhdouni.edu.vn</span>
+                    <span>{{ $siteEmail }}</span>
                 </a>
             </div>
         </div>
@@ -216,13 +224,13 @@
                              class="h-12 w-auto object-contain shrink-0">
                         <div class="border-l border-white/20 pl-3.5">
                             <div class="text-white font-extrabold text-sm sm:text-base uppercase tracking-tight">KHOA CÔNG NGHỆ THÔNG TIN</div>
-                            <div class="text-xs text-[#fbbf24] font-medium mt-0.5">Triết lý giáo dục: Trí – Năng – Nhân – Hòa</div>
+                            <div class="text-xs text-[#fbbf24] font-medium mt-0.5">Triết lý giáo dục: {{ $sitePhilosophy }}</div>
                         </div>
                     </div>
                     <ul class="space-y-2.5 text-sm text-slate-300 mt-4">
                         <li class="flex items-start gap-2.5">
                             <i class="fa-solid fa-location-dot text-[#f37021] mt-1 w-4 shrink-0"></i>
-                            <span><strong>Địa chỉ:</strong> Km15, Quốc lộ 32, Kim Chung, Hoài Đức, Hà Nội</span>
+                            <span><strong>Địa chỉ:</strong> {{ $siteAddress }}</span>
                         </li>
                         <li class="flex items-center gap-2.5">
                             <i class="fa-solid fa-building text-[#f37021] w-4 shrink-0"></i>
@@ -230,11 +238,11 @@
                         </li>
                         <li class="flex items-center gap-2.5">
                             <i class="fa-solid fa-phone text-[#f37021] w-4 shrink-0"></i>
-                            <span><strong>Hotline:</strong> (+84) 934 078 668 | (024) 3386 1601</span>
+                            <span><strong>Hotline:</strong> {{ $sitePhone }}</span>
                         </li>
                         <li class="flex items-center gap-2.5">
                             <i class="fa-solid fa-envelope text-[#f37021] w-4 shrink-0"></i>
-                            <span><strong>Email:</strong> daihocthanhdo@thanhdouni.edu.vn | <strong>Web:</strong> thanhdo.edu.vn</span>
+                            <span><strong>Email:</strong> {{ $siteEmail }} | <strong>Web:</strong> {{ $siteWebsiteHost }}</span>
                         </li>
                     </ul>
                 </div>

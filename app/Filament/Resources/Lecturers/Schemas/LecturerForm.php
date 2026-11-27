@@ -55,6 +55,7 @@ class LecturerForm
                 FileUpload::make('avatar')
                     ->label('Ảnh đại diện')
                     ->image()
+                    ->disk('public')
                     ->directory('lecturers')
                     ->columnSpanFull(),
                 TextInput::make('specialization')

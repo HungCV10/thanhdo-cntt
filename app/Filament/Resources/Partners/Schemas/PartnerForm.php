@@ -65,6 +65,7 @@ class PartnerForm
                         FileUpload::make('logo')
                             ->label('Logo doanh nghiệp')
                             ->image()
+                            ->disk('public')
                             ->directory('partners'),
                     ]),
             ]);

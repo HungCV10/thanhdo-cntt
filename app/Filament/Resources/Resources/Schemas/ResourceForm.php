@@ -55,6 +55,7 @@ class ResourceForm
                             ->default(true),
                         FileUpload::make('file_path')
                             ->label('Tệp đính kèm (PDF/DOCX/ZIP)')
+                            ->disk('public')
                             ->directory('resources'),
                         TextInput::make('external_url')
                             ->label('Hoặc đường dẫn ngoài (Google Drive / URL)')

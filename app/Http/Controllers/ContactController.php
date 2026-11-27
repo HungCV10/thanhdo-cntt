@@ -24,8 +24,6 @@ class ContactController extends Controller
             'full_name' => 'required|string|min:2|max:255',
             'phone'     => ['required', 'string', 'regex:/^(\+84|84|0)(2[0-9]{1,2}|3[2-9]|5[25689]|7[06-9]|8[1-9]|9[0-9])[0-9]{7,8}$/'],
             'email'     => 'nullable|email|max:255',
-            'high_school' => 'nullable|string|max:255',
-            'grade'     => 'nullable|in:10,11,12,other',
             'topic'     => 'nullable|string|max:255',
             'message'   => 'nullable|string|max:2000',
         ], [

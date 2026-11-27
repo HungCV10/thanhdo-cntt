@@ -114,11 +114,18 @@
         </article>
 
         {{-- Image gallery if any --}}
-        @if($post->images && $post->images->isNotEmpty())
+        @php
+            try {
+                $postImages = $post->images;
+            } catch (\Throwable) {
+                $postImages = collect();
+            }
+        @endphp
+        @if($postImages && $postImages->isNotEmpty())
         <div class="mt-10 pt-8 border-t border-slate-200">
             <h3 class="text-lg font-bold text-[#003876] uppercase mb-4">Hình ảnh hoạt động</h3>
             <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-                @foreach($post->images as $img)
+                @foreach($postImages as $img)
                 <figure class="rounded-lg overflow-hidden border border-slate-200 bg-slate-50">
                     <img src="{{ asset('storage/'.$img->image_path) }}" alt="{{ $img->caption ?? $post->title }}" class="w-full h-48 object-cover" loading="lazy">
                     @if($img->caption)

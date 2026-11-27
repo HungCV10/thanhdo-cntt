@@ -71,6 +71,7 @@ class StudentProjectForm
                         FileUpload::make('thumbnail')
                             ->label('Ảnh chụp giao diện / Sơ đồ hệ thống')
                             ->image()
+                            ->disk('public')
                             ->directory('projects'),
                         TextInput::make('demo_url')
                             ->label('Đường dẫn chạy thử (Live Demo)')

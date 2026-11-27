@@ -79,6 +79,7 @@ class EventForm
                         FileUpload::make('thumbnail')
                             ->label('Ảnh Banner sự kiện')
                             ->image()
+                            ->disk('public')
                             ->directory('events'),
                     ]),
             ]);

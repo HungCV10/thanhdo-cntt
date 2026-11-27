@@ -68,40 +68,11 @@ class ThanhDoOfficialDataSync
     }
 
     /**
-     * Chuẩn hóa cấu trúc bảng CSDL (dọn bảng thừa, cột thừa và mở rộng kiểu ENUM trên MySQL).
+     * Chuẩn hóa cấu trúc cột ENUM trên MySQL (bảo toàn toàn bộ các bảng module của hệ thống).
      */
     public static function standardizeDatabaseSchema(): void
     {
-        Schema::disableForeignKeyConstraints();
-
-        // 1. Xóa các bảng dư thừa không còn sử dụng trong hệ thống
-        Schema::dropIfExists('resources');
-        Schema::dropIfExists('media');
-        Schema::dropIfExists('post_images');
-        Schema::dropIfExists('activity_logs');
-
-        // 2. Gỡ bỏ khóa ngoại & cột lecturer_id trên bảng student_projects trước khi xóa bảng lecturers
-        if (Schema::hasTable('student_projects') && Schema::hasColumn('student_projects', 'lecturer_id')) {
-            try {
-                Schema::table('student_projects', function (Blueprint $table) {
-                    $table->dropForeign(['lecturer_id']);
-                });
-            } catch (\Throwable $e) {
-                // Bỏ qua nếu FK không tồn tại hoặc tên khác
-            }
-
-            try {
-                Schema::table('student_projects', function (Blueprint $table) {
-                    $table->dropColumn('lecturer_id');
-                });
-            } catch (\Throwable $e) {
-                // Bỏ qua nếu không thể drop trên SQLite cũ
-            }
-        }
-
-        Schema::dropIfExists('lecturers');
-
-        // 3. Dọn cột tuyển sinh THPT cũ (high_school, grade) khỏi consultation_requests
+        // Dọn cột tuyển sinh THPT cũ (high_school, grade) khỏi consultation_requests nếu còn từ schema cũ
         if (Schema::hasTable('consultation_requests')) {
             foreach (['high_school', 'grade'] as $col) {
                 if (Schema::hasColumn('consultation_requests', $col)) {
@@ -116,7 +87,7 @@ class ThanhDoOfficialDataSync
             }
         }
 
-        // 4. Chuẩn hóa kiểu dữ liệu cột status / type trên MySQL (tránh lỗi ENUM строгий khi lưu từ Filament)
+        // Chuẩn hóa kiểu dữ liệu cột status / type trên MySQL (tránh lỗi ENUM nghiêm ngặt khi lưu từ Filament)
         if (DB::getDriverName() === 'mysql') {
             $alterStatements = [
                 "ALTER TABLE `posts` MODIFY COLUMN `status` VARCHAR(30) NOT NULL DEFAULT 'published'",
@@ -134,8 +105,6 @@ class ThanhDoOfficialDataSync
                 }
             }
         }
-
-        Schema::enableForeignKeyConstraints();
     }
 
     /**

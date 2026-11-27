@@ -26,10 +26,12 @@ class SiteSettingForm
                     ->label('Nhóm cấu hình')
                     ->options([
                         'general' => 'Thông tin chung',
+                        'academic' => 'Đào tạo & Học thuật',
                         'contact' => 'Thông tin liên hệ',
                         'homepage' => 'Trang chủ',
                         'stats' => 'Số liệu thống kê',
                         'social' => 'Mạng xã hội',
+                        'system' => 'Hệ thống',
                     ])
                     ->default('general')
                     ->required(),

@@ -30,10 +30,18 @@
                         <h2 class="portal-heading-title text-base">Thông tin Đơn vị</h2>
                     </div>
 
+                    @php
+                        $contactAddress     = \App\Models\SiteSetting::get('address', 'Km15, Quốc lộ 32, Kim Chung, Hoài Đức, Hà Nội');
+                        $contactPhone       = \App\Models\SiteSetting::get('phone', '(+84) 934 078 668 | (024) 3386 1601');
+                        $contactEmail       = \App\Models\SiteSetting::get('email', 'daihocthanhdo@thanhdouni.edu.vn');
+                        $contactWebsite     = \App\Models\SiteSetting::get('website', 'https://thanhdo.edu.vn');
+                        $contactWebsiteHost = preg_replace('#^https?://#', '', rtrim((string) $contactWebsite, '/'));
+                    @endphp
+
                     <dl class="divide-y divide-slate-200 text-sm">
                         <div class="py-3.5 first:pt-0">
                             <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Địa chỉ Trường Đại học Thành Đô</dt>
-                            <dd class="text-slate-900 font-medium mt-1">Km15, Quốc lộ 32, Kim Chung, Hoài Đức, Hà Nội</dd>
+                            <dd class="text-slate-900 font-medium mt-1">{{ $contactAddress }}</dd>
                         </div>
                         <div class="py-3.5">
                             <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Văn phòng Khoa &amp; Phòng Lab</dt>
@@ -41,12 +49,12 @@
                         </div>
                         <div class="py-3.5">
                             <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Điện thoại liên hệ</dt>
-                            <dd class="text-slate-900 font-medium mt-1">(+84) 934 078 668 | (024) 3386 1601</dd>
+                            <dd class="text-slate-900 font-medium mt-1">{{ $contactPhone }}</dd>
                         </div>
                         <div class="py-3.5">
                             <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Email &amp; Website chính thức</dt>
                             <dd class="text-slate-900 font-medium mt-1">
-                                daihocthanhdo@thanhdouni.edu.vn • <a href="https://thanhdo.edu.vn" target="_blank" class="text-[#003876] font-semibold hover:underline">thanhdo.edu.vn</a>
+                                {{ $contactEmail }} • <a href="{{ $contactWebsite }}" target="_blank" rel="noopener" class="text-[#003876] font-semibold hover:underline">{{ $contactWebsiteHost }}</a>
                             </dd>
                         </div>
                         <div class="py-3.5 last:pb-0">

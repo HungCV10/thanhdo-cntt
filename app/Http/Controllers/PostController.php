@@ -49,7 +49,7 @@ class PostController extends Controller
             ->published()
             ->where('category_id', $category->id)
             ->latest('published_at')
-            ->paginate(2)
+            ->paginate(6)
             ->withQueryString();
 
         $categories = Category::withCount(['posts' => fn($q) => $q->published()])

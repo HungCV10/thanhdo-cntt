@@ -22,20 +22,42 @@ class SiteSetting extends Model
 {
     protected $fillable = ['key', 'value', 'type', 'group', 'label'];
 
+    protected static function booted(): void
+    {
+        static::saved(function (self $setting): void {
+            Cache::forget('setting_' . $setting->key);
+            Cache::forget('all_site_settings');
+        });
+
+        static::deleted(function (self $setting): void {
+            Cache::forget('setting_' . $setting->key);
+            Cache::forget('all_site_settings');
+        });
+    }
+
     // -------------------------------------------------------------------------
     // Static Helpers
     // -------------------------------------------------------------------------
 
     /**
      * Retrieve a setting value by key with optional default.
-     * Result is cached for 3600 seconds (1 hour).
+     * Result is cached for 3600 seconds (1 hour) and falls back safely if DB is unavailable.
      */
     public static function get(string $key, mixed $default = null): mixed
     {
-        return Cache::remember('setting_' . $key, 3600, function () use ($key, $default) {
-            $setting = static::where('key', $key)->first();
-            return $setting ? $setting->value : $default;
-        });
+        try {
+            $all = Cache::remember('all_site_settings', 3600, function () {
+                return static::query()->pluck('value', 'key')->all();
+            });
+
+            if (array_key_exists($key, $all) && $all[$key] !== null && $all[$key] !== '') {
+                return $all[$key];
+            }
+
+            return $default;
+        } catch (\Throwable) {
+            return $default;
+        }
     }
 
     /**
@@ -44,6 +66,5 @@ class SiteSetting extends Model
     public static function set(string $key, mixed $value): void
     {
         static::updateOrCreate(['key' => $key], ['value' => $value]);
-        Cache::forget('setting_' . $key);
     }
 }
