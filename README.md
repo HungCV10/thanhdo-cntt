@@ -1,67 +1,351 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# THANH DO IT — Cổng thông tin Khoa Công nghệ thông tin
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Website giới thiệu, truyền thông và quản trị nội dung của Khoa CNTT – Trường Đại học Thành Đô, tập trung vào Khoa học Dữ liệu, Hệ thống Thông tin, nghiên cứu khoa học, đồ án sinh viên (Thadoer), Học kỳ Doanh nghiệp (WILL) và hợp tác doanh nghiệp.
 
-## About Laravel
+**Repository:** [HungCV10/thanhdo-cntt](https://github.com/HungCV10/thanhdo-cntt) · **Nhánh chính:** `main`
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+> **Đọc trước khi phát triển:** README này phản ánh cấu trúc mã nguồn đã rà soát ngày 21/12/2026, tại commit [cc77aa8](https://github.com/HungCV10/thanhdo-cntt/commit/cc77aa84fdadf7bf203e42ba3d7ea6b8cd26f7fa). Các tài liệu trong `docs/` là tài liệu thiết kế/kế hoạch ban đầu; một số nội dung không còn khớp với code hiện hành. Ưu tiên routes, migrations, models, resources và lockfiles khi có mâu thuẫn. Trạng thái dưới đây được xác định từ mã nguồn, chưa xác nhận bằng chạy ứng dụng/kiểm thử trên môi trường thật.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## 1. Công nghệ
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+| Thành phần | Phiên bản / cách sử dụng |
+| --- | --- |
+| PHP | ^8.2 theo Composer; kiểm tra extensions trước khi cài |
+| Laravel | ^11.0; lockfile v11.57.1 |
+| Filament | ^5.11; lockfile v5.11.1 (không phải Filament 3 trong tài liệu cũ) |
+| Livewire | v4.4.8 qua Filament |
+| Frontend | Blade server-side rendering, Tailwind CSS 3.4.19, Alpine.js 3 qua CDN, Font Awesome 6.5.0 |
+| Build frontend | Vite 5.4.21, Laravel Vite Plugin 1.3.0, PostCSS, Axios |
+| Database | SQLite mặc định trong .env.example; hỗ trợ MySQL qua cấu hình Laravel |
+| Lưu trữ | Laravel Filesystem, disk public, liên kết public/storage |
+| Kiểm thử | PHPUnit ^10.5, Laravel TestCase |
+| Quản lý thư viện | Composer 2.2+, npm và các lockfile |
 
-## Learning Laravel
+Đây là ứng dụng **Laravel monolith MVC**: website công khai và CMS admin cùng sử dụng một backend/database. Không có frontend SPA hoặc REST API riêng được khai báo trong bootstrap hiện tại.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+## 2. Kiến trúc và cấu trúc thư mục
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
+~~~text
+thanhdo-cntt/
+├── app/
+│   ├── Console/Commands/SyncThanhDoOfficialData.php
+│   ├── Http/Controllers/          # Xử lý request website công khai
+│   ├── Models/                    # Eloquent, quan hệ và query scopes
+│   ├── Services/
+│   │   ├── DocumentArticleImporter.php
+│   │   └── ThanhDoOfficialDataSync.php
+│   ├── Filament/
+│   │   ├── Resources/             # CMS: Resource / Pages / Schemas / Tables
+│   │   └── Widgets/               # Dashboard quản trị
+│   └── Providers/
+│       ├── AppServiceProvider.php # Pagination Blade mặc định
+│       └── Filament/AdminPanelProvider.php
+├── bootstrap/                    # Đăng ký routes/providers/middleware
+├── config/                       # Cấu hình Laravel
+├── database/
+│   ├── migrations/                # Schema thực tế, có migration xóa module cũ
+│   ├── seeders/                   # Admin, dữ liệu khởi tạo
+│   └── factories/
+├── docs/                          # Tài liệu thiết kế ban đầu
+├── public/                        # Web root, logo, file mẫu HTML
+├── resources/
+│   ├── css/app.css                 # Tailwind và style dùng chung
+│   ├── js/                         # Entry Vite
+│   └── views/
+│       ├── layouts/app.blade.php   # Header, navigation, footer, SEO
+│       ├── pages/                  # Trang công khai theo nghiệp vụ
+│       ├── components/             # Pagination
+│       └── filament/               # Branding, style và widget admin
+├── routes/
+│   ├── web.php                    # URL công khai, sitemap, file mẫu
+│   └── console.php
+├── storage/                       # Upload, logs, cache runtime
+├── tests/                         # Feature + Unit
+├── .env.example
+├── composer.json / composer.lock
+├── package.json / package-lock.json
+└── README.md
+~~~
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+### Luồng xử lý chính
 
-## Laravel Sponsors
+- Công khai: browser → `routes/web.php` → Controller hoặc route closure → Eloquent/DB → Blade layout + page → HTML.
+- Quản trị: `/admin` → Filament authentication → Resource → Page/Form/Table → Eloquent/DB hoặc Service → cập nhật nội dung hiển thị công khai.
+- File: upload qua Filament → disk public → lưu đường dẫn tương đối trong DB → hiển thị qua `asset('storage/...')`; một số ảnh khởi tạo dùng URL HTTPS bên ngoài.
+- Cài đặt: `SiteSetting::get(key, default)` tải các setting, cache 3600 giây; model xóa cache khi lưu/xóa. Header/footer đọc setting liên hệ và thông tin trường.
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+## 3. Chức năng và tuyến đường công khai
 
-### Premium Partners
+Tất cả route công khai nằm tại [routes/web.php](routes/web.php). Các trang chi tiết phần lớn truy vấn theo slug, trả 404 nếu không tồn tại.
 
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[WebReinvent](https://webreinvent.com/)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel/)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Jump24](https://jump24.co.uk)**
-- **[Redberry](https://redberry.international/laravel/)**
-- **[Active Logic](https://activelogic.com)**
-- **[byte5](https://byte5.de)**
-- **[OP.GG](https://op.gg)**
+| URL (GET trừ khi ghi khác) | Route name / nơi xử lý | Chức năng |
+| --- | --- | --- |
+| / | home — HomeController@index | Tin mới, thông báo, dự án, nghiên cứu, đối tác, sự kiện |
+| /gioi-thieu | about — closure | Giới thiệu Khoa; Blade pages/about/index |
+| /chuong-trinh-dao-tao | curriculum — closure | Chương trình đào tạo và bài viết hai lĩnh vực |
+| /tin-tuc | posts.index — PostController@index | Bài đã xuất bản, tìm kiếm q, phân trang 6, tin nổi bật |
+| /tin-tuc/danh-muc/{slug} | posts.category — PostController@byCategory | Lọc theo chuyên mục |
+| /tin-tuc/{slug} | posts.show — PostController@show | Bài chi tiết, tăng view_count, 3 bài liên quan |
+| /su-kien; /su-kien/{slug} | events.index/show — EventController | Sự kiện và bài viết hoạt động |
+| /du-an-sinh-vien; /du-an-sinh-vien/{slug} | projects.index/show — StudentProjectController | Đồ án công khai, công nghệ, demo/GitHub |
+| /nghien-cuu; /nghien-cuu/{slug} | research.index/show — ResearchController | Công trình, bộ lọc type/year, bài viết liên quan |
+| /doanh-nghiep; /doanh-nghiep/{slug} | partners.index/show — PartnerController | Đối tác, WILL và hợp tác |
+| /lien-he | contact — ContactController@index | Form liên hệ Khoa |
+| POST /lien-he | contact.store — ContactController@store | Validate, lưu yêu cầu vào DB, redirect kèm flash message |
+| /sitemap.xml | sitemap — closure | Sitemap XML các trang chính, bài đã xuất bản, đồ án công khai |
+| /samples/bai-viet-giang-vien-khdl.docx | samples.docx — closure | Tạo file Word mẫu bằng ZipArchive |
+| /samples/bai-viet-bo-cuc-tu-do-httt.html | file tĩnh public/samples/ | Mẫu HTML nhập bài |
+| /up | Laravel health route | Kiểm tra ứng dụng khởi động |
 
-## Contributing
+**Chi tiết truy vấn:** Post::published() chỉ lấy status published, published_at khác null và không vượt thời gian hiện tại. StudentProject::public() lọc is_public=true. Event::upcoming() dựa trên status upcoming, sắp xếp start_datetime (không tự đối chiếu ngày hiện tại). Trang sự kiện, nghiên cứu, đồ án và đối tác có hai tập phân trang độc lập (`page` và `post_page`). Trang nghiên cứu nhận type project/research hoặc paper, year dạng số.
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+### Danh mục quyết định bài viết xuất hiện ở đâu
 
-## Code of Conduct
+Bài viết là trung tâm nội dung. Ngoài trang tin tức chung, bài đã xuất bản được kéo sang các trang chuyên ngành theo **slug của Category**, không phải theo tên hiển thị. Sáu slug chuẩn trong ThanhDoOfficialDataSync:
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+| Slug chuẩn | Trang đưa bài vào |
+| --- | --- |
+| tin-tuc-su-kien | Sự kiện (và Tin tức chung) |
+| nganh-khoa-hoc-du-lieu | Chương trình đào tạo |
+| nganh-he-thong-thong-tin | Chương trình đào tạo |
+| nghien-cuu-khoa-hoc | Nghiên cứu |
+| do-an-sinh-vien-thadoer | Đồ án sinh viên |
+| hoc-ky-doanh-nghiep-will | Doanh nghiệp |
 
-## Security Vulnerabilities
+Code còn chấp nhận một số slug cũ như tin-tuc-hoat-dong-khoa, khoa-hoc-du-lieu-va-httt và hop-tac-quoc-te trong các truy vấn tương ứng. Trang chủ ưu tiên chuyên mục thong-bao nếu có, nếu không lấy tin đã đăng gần đây. Không đổi các slug tùy ý; kiểm tra cả controller, route closure, sync service và dữ liệu trước khi cập nhật danh mục.
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## 4. Admin CMS
 
-## License
+- Truy cập `/admin` (trang đăng nhập `/admin/login`); cấu hình tại [AdminPanelProvider.php](app/Providers/Filament/AdminPanelProvider.php).
+- Filament tự discovery resources, pages, widgets. Mỗi module thường có `*Resource.php`, `Pages/List*.php`, `Create*.php`, `Edit*.php`, `Schemas/*Form.php`, `Tables/*Table.php`.
+- Dashboard: AdminWorkdeskWidget, StatsOverview, LatestPostsWidget; style admin ở `resources/views/filament/admin/`, view workdesk ở `resources/views/filament/widgets/`.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
-"# thanhdo-cntt" 
+| Nhóm admin | Resource hoạt động theo code | Nội dung |
+| --- | --- | --- |
+| Nội dung & Tin tức | Posts, Categories, Events | Bài viết, chuyên mục, sự kiện |
+| Học thuật & Nghiên cứu | StudentProjects, ResearchProjects | Đồ án, công trình |
+| Liên hệ & Hợp tác | Partners, ConsultationRequests | Đối tác, hộp thư liên hệ |
+| Hệ thống | Users, SiteSettings | Tài khoản quản trị, cấu hình cổng thông tin |
+
+Các Resource trên có trang list/create/edit; thao tác xóa tùy cấu hình page/table. Filament dùng Schema API phiên bản 5, không áp dụng nguyên mẫu Form API từ các hướng dẫn Filament 3.
+
+### Phân quyền và liên hệ
+
+- `User::canAccessPanel()` chỉ cho role admin **và** is_active=true; role user không vào admin.
+- Password được cast hashed, password và remember_token ẩn khi serialize. Laravel web middleware hỗ trợ session/CSRF; Filament có Authenticate.
+- Không thấy route đăng ký/đăng nhập công khai riêng hoặc phân quyền chi tiết theo module; website public không cần đăng nhập.
+- Form liên hệ yêu cầu full_name, phone hợp lệ theo regex VN; email/topic/message tùy chọn. Request tạo status new, lưu IP, rate limit 5 lần/phút/IP. Admin theo dõi status new/contacted/completed/cancelled và admin_note. Chưa có luồng gửi email tự động ở ContactController.
+- Không đưa dữ liệu liên hệ thực tế hay mật khẩu quản trị vào Git, README hoặc log công khai.
+
+## 5. Database hiện hành
+
+Migrations là nguồn xác thực schema cho một database mới. Các bảng nghiệp vụ đang được tạo:
+
+| Bảng | Model | Dữ liệu và khóa quan trọng |
+| --- | --- | --- |
+| users | User | email unique, password, role, avatar, is_active |
+| categories | Category | name, slug unique, description, sort_order |
+| posts | Post | category_id, user_id, slug unique, excerpt, content HTML, thumbnail, status, is_featured, view_count, published_at, SEO |
+| events | Event | slug unique, thời gian, địa điểm, status, registration_url |
+| student_projects | StudentProject | slug unique, problem_statement, solution, technologies CSV, team_members, academic_year, video/demo/github, is_featured/is_public |
+| research_projects | ResearchProject | slug unique, type, authors, year, publication, DOI URL, content, is_featured |
+| partners | Partner | slug unique, logo, website_url, cooperation, internship_info, sort_order, is_featured |
+| consultation_requests | ConsultationRequest | full_name, phone, email, topic, message, status, admin_note, ip_address |
+| site_settings | SiteSetting | key unique, value, type, group, label |
+
+Laravel còn tạo password_reset_tokens, sessions, cache, cache_locks, jobs, job_batches, failed_jobs. Session/cache/queue mặc định sử dụng database trong .env.example.
+
+Quan hệ chính được migration tạo:
+
+~~~text
+categories 1 ── N posts   (category_id, restrictOnDelete)
+users      1 ── N posts   (user_id, restrictOnDelete)
+~~~
+
+Các model còn quan hệ Post::images(), Lecturer::projects(), PostImage::post(), Media::uploader(), ActivityLog::user(), nhưng các bảng/khóa liên quan không có trong schema hiện hành (xem mục 8). Không gọi các quan hệ này khi chưa khôi phục module và migration phù hợp.
+
+## 6. Import bài viết từ giảng viên
+
+**File cần đọc:** [DocumentArticleImporter.php](app/Services/DocumentArticleImporter.php), [ListPosts.php](app/Filament/Resources/Posts/Pages/ListPosts.php), [PostForm.php](app/Filament/Resources/Posts/Schemas/PostForm.php), [show.blade.php](resources/views/pages/posts/show.blade.php).
+
+Có hai cách nhập:
+
+1. Tại danh sách bài viết trong admin, chọn import nhiều file, chuyên mục, kiểu bố cục, trạng thái và tùy chọn nổi bật. Action xử lý từng file, tạo slug không trùng, tạo bản ghi Post với tác giả đang đăng nhập và published_at hiện tại; xóa file tạm sau khi xử lý.
+2. Trong form tạo/sửa bài, quick_import_file là trường tạm không lưu vào Post; service phân tích, điền title, slug, excerpt, content và thumbnail để admin xem/chỉnh trước khi lưu.
+
+Service `importFromPublicDisk(relativePath, layoutStyle)` trả title, excerpt, content, thumbnail. Hỗ trợ:
+
+- DOCX: đọc OOXML bằng ZipArchive/DOMXPath, xử lý ảnh nhúng, hyperlink, đoạn văn, heading, kiểu chữ/màu, danh sách và bảng. Không phải trình render Word đầy đủ; không đảm bảo khớp pixel mọi định dạng.
+- HTML/HTM: lấy tiêu đề h1/title, body, style; tách một số ảnh base64 thành file thật.
+- Markdown: lấy heading đầu, chuyển qua Str::markdown; service cũng nhận txt.
+- Layout: freeform_full, academic_box, standard; wrapper tdu-imported-article và data-imported-layout dùng cho trang chi tiết.
+- File tạm ở `storage/app/public/imports/temp-posts/`; ảnh trích xuất ở `storage/app/public/posts/imported/`. Ảnh thumbnail thường ở posts/.
+
+**Lưu ý an toàn:** importer HTML bảo toàn body/style và view chi tiết render nội dung HTML thô; không coi upload và nội dung import là đã được sanitize. Chỉ nhập file từ nguồn đáng tin, xem lại giới hạn loại/dung lượng file, XSS, URL, SVG, ZIP và CSS trước khi mở rộng tính năng ra ngoài admin. Không hứa giữ nguyên 100% bố cục khi chưa thử file thực.
+
+## 7. Khởi tạo và đồng bộ dữ liệu
+
+[ThanhDoOfficialDataSync.php](app/Services/ThanhDoOfficialDataSync.php) chứa dữ liệu khởi tạo được hard-code cho website, kết hợp tải một số ảnh từ thanhdo.edu.vn xuống public disk (`tdu-official/`) và fallback URL ngoài. Đây **không phải** API đồng bộ toàn bộ nội dung trực tiếp từ website trường; phải xác minh nội dung mẫu trước khi công bố thật.
+
+- DatabaseSeeder gọi AdminUserSeeder, sau đó DemoDataSeeder; DemoDataSeeder gọi syncAll().
+- Lệnh `php artisan tdu:sync-official` kiểm tra bảng và phiên bản site_settings.data_sync_version.
+- Phiên bản hiện tại: `thanhdo_official_v2026_5_clean_thumbnails`.
+- `--force` bỏ qua kiểm tra phiên bản.
+- ensureSynced() tồn tại trong service, nhưng chưa thấy được gọi từ provider/controller/routes; không mặc định coi dữ liệu tự đồng bộ mỗi request.
+- syncAll() chuẩn hóa một số kiểu cột MySQL, bỏ cột liên hệ cũ nếu còn, tắt/bật foreign key constraints, tạo/cập nhật setting và category theo key/slug, upsert bài/sự kiện/đồ án/nghiên cứu/đối tác theo slug, thêm liên hệ mẫu khi bảng trống.
+
+**Cảnh báo:** chạy lại seed/sync có thể ghi đè bản ghi trùng slug/key. Service còn xóa category ngoài sáu slug chuẩn sau khi ánh xạ một số category cũ; không cam kết bảo toàn mọi custom category. AdminUserSeeder dùng updateOrCreate nên chạy lại có thể đặt lại mật khẩu admin mặc định. Hãy sao lưu database, kiểm tra dữ liệu và chỉ chạy những lệnh này có chủ đích. Không seed lại production vô điều kiện.
+
+## 8. Trạng thái hiện tại và phần còn tồn tại từ thiết kế cũ
+
+| Module | Trạng thái trong repository |
+| --- | --- |
+| Website công khai, bài viết/chuyên mục, sự kiện, đồ án, nghiên cứu, doanh nghiệp, liên hệ | Route/controller/view và schema hiện có |
+| Admin 9 module, dashboard, import bài viết | Mã nguồn hiện có |
+| Giảng viên (Lecturer) | Model/controller/view còn; chưa có route công khai; LecturerResource ẩn và canAccess=false; migration up xóa lecturers |
+| Kho học liệu (Resource) | Model/controller/view còn; chưa có route công khai; ResourceResource ẩn và canAccess=false; migration up xóa resources |
+| Media library | Model/Filament Resource còn; Resource ẩn và canAccess=false; migration up xóa media |
+| PostImage/gallery | Model và quan hệ còn; migration up xóa post_images |
+| ActivityLog | Model còn; migration up xóa activity_logs; không có admin resource audit trail hoạt động được xác nhận |
+| StudentProject–Lecturer | Quan hệ Lecturer::projects() còn nhưng migration student_projects không có lecturer_id |
+| API riêng | Không đăng ký routes/api.php trong bootstrap |
+| Kiểm thử nghiệp vụ | Hiện chỉ thấy hai test ví dụ cơ bản |
+
+Không kích hoạt các module cũ chỉ vì thấy file PHP. Nếu chủ dự án yêu cầu phục hồi, cần migration mới, quan hệ, routes, phân quyền, UI, test; kiểm tra dữ liệu thực tế và tránh sửa migration đã chạy trên server.
+
+## 9. Cài đặt môi trường phát triển
+
+### Yêu cầu
+
+PHP tương thích lockfile (từ 8.2), Composer, Node.js tương thích Vite 5 (khuyến nghị Node 22 LTS), npm, SQLite hoặc MySQL. Bật các extension theo Composer, gồm intl, mbstring, openssl, PDO và driver DB phù hợp; chức năng import DOCX cần zip, dom/xml. Kiểm tra `composer check-platform-reqs` sau khi cài. Có thể sử dụng Laragon/XAMPP hoặc PHP CLI trên Windows; terminal phải trỏ đúng PHP mong muốn.
+
+~~~bash
+git clone https://github.com/HungCV10/thanhdo-cntt.git
+cd thanhdo-cntt
+composer install
+npm ci
+~~~
+
+Tạo .env nếu chưa tồn tại. Windows PowerShell:
+
+~~~powershell
+Copy-Item .env.example .env
+~~~
+
+Linux/macOS/Git Bash:
+
+~~~bash
+cp .env.example .env
+~~~
+
+Tạo app key cho môi trường **mới**:
+
+~~~bash
+php artisan key:generate
+~~~
+
+Chọn database trong .env:
+
+- SQLite mặc định: tạo file `database/database.sqlite` nếu chưa tồn tại (PowerShell: `New-Item -ItemType File database/database.sqlite`; Linux/macOS: `touch database/database.sqlite`), dùng DB_CONNECTION=sqlite.
+- MySQL: tạo database rỗng, cấu hình theo ví dụ (thay tên/tài khoản/mật khẩu phù hợp).
+
+~~~dotenv
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=thanhdo_it
+DB_USERNAME=your_db_user
+DB_PASSWORD=your_local_password
+~~~
+
+Sau khi đã kiểm tra đúng DB:
+
+~~~bash
+php artisan migrate
+php artisan storage:link
+~~~
+
+Chỉ với database local mới/rỗng nếu muốn có nội dung khởi tạo:
+
+~~~bash
+php artisan db:seed
+~~~
+
+Nếu không muốn dữ liệu mẫu, tạo quản trị viên bằng `php artisan make:filament-user` rồi bảo đảm role=admin, is_active=true bằng cách quản trị phù hợp với model User. Không công khai thông tin đăng nhập mặc định của seeder; thay ngay khi sử dụng.
+
+Chạy hai terminal:
+
+~~~bash
+php artisan serve
+~~~
+
+~~~bash
+npm run dev
+~~~
+
+Website: http://127.0.0.1:8000 · Admin: http://127.0.0.1:8000/admin
+
+Nếu không chạy dev server Vite, dùng `npm run build` để tạo asset. Nếu cần kiểm tra cập nhật dữ liệu, dùng `php artisan tdu:sync-official` sau khi đã đọc cảnh báo mục 7.
+
+### Lệnh hữu ích
+
+~~~bash
+php artisan route:list
+php artisan migrate:status
+php artisan optimize:clear
+php artisan test
+npm run build
+~~~
+
+Không chạy migrate:fresh, db:wipe, seed hoặc sync --force trên database đang sử dụng nếu chưa có kế hoạch và sao lưu. Khi mất asset, kiểm tra Vite build/dev server, APP_URL, storage link và quyền ghi storage/bootstrap/cache.
+
+## 10. Giao diện, triển khai và các lưu ý
+
+- Thiết kế cổng thông tin truyền thống, responsive; màu xanh #003876, cam #f37021, điểm nhấn vàng #fbbf24, font Be Vietnam Pro. Class dùng chung (.portal-heading, .card, .btn-primary, .input-field, .nav-link) trong resources/css/app.css.
+- Header/footer, responsive menu, search toàn site và meta SEO trong layouts/app.blade.php. AppServiceProvider đặt pagination view components.pagination.
+- Sửa UI trang tương ứng trong resources/views/pages/; sửa theme admin qua AdminPanelProvider và các Blade render hooks. Tránh làm hỏng layout imported articles.
+- Production: web root phải trỏ public/, kết nối DB đúng, APP_ENV=production, APP_DEBUG=false, APP_URL đúng HTTPS, storage link/quyền ghi đúng; build assets, migrate có sao lưu, cấu hình worker nếu phát sinh job. Không commit .env, database thật, uploads hoặc credentials.
+- Xóa/đổi ngay tài khoản mẫu khi triển khai; hiện seeder có mật khẩu hard-code và in thông tin đăng nhập. Đồng bộ ảnh đang dùng withoutVerifying(); cần bật xác minh TLS và kiểm tra lỗi trước khi dùng production.
+- Kiểm tra bảo mật importer/render raw HTML như mục 6; xem lại validation upload, giới hạn kích thước và dọn file tạm.
+- Sitemap phát sinh các URL chính, Post và StudentProject; chưa bao gồm toàn bộ detail event/research/partner. Kiểm tra SEO URL ảnh ngoài vì một số view xử lý URL tuyệt đối và path tương đối khác nhau.
+- Test Feature hiện chỉ kiểm tra GET /; Unit là test ví dụ. Chưa có test nghiệp vụ import, published scope, contact, quyền admin, slug mapping, sync an toàn hoặc module bị tắt. phpunit.xml chưa bật SQLite :memory:; chọn DB test tách riêng trước khi chạy test có ghi dữ liệu.
+- Các vấn đề này là ghi nhận khi đọc code, không phải bản vá hoặc kết quả kiểm thử thực tế.
+
+## 11. Bản đồ đọc nhanh dành cho AI/Codex
+
+Khi tiếp tục phát triển, **đọc README trước**, sau đó chỉ đọc file liên quan đến nhiệm vụ (cộng route/model/migration nếu có thay đổi dữ liệu). Không cần quét lại tất cả file framework, tài liệu cũ, lockfile, vendor hay node_modules cho mỗi yêu cầu.
+
+| Công việc | File cần xem trước |
+| --- | --- |
+| Thay menu, header/footer, SEO | resources/views/layouts/app.blade.php; routes/web.php; SiteSetting.php |
+| Thay trang chủ | HomeController.php; resources/views/pages/home/index.blade.php |
+| Thay chương trình đào tạo | routes/web.php (curriculum); pages/curriculum/index.blade.php; Category/Post; sync service |
+| Sửa bài viết, tìm kiếm, phân loại | PostController.php; Post.php; Category.php; pages/posts/; Filament/Resources/Posts/ |
+| Import Word/HTML/Markdown | DocumentArticleImporter.php; Posts/Pages/ListPosts.php; Posts/Schemas/PostForm.php; pages/posts/show.blade.php |
+| Sự kiện / dự án / nghiên cứu / đối tác | Controller tương ứng; model; pages/events, projects, research, partners; Filament Resource |
+| Liên hệ và hộp thư | ContactController.php; routes/web.php; ConsultationRequest.php; pages/contact/; ConsultationRequests/ |
+| Đổi giao diện admin | Providers/Filament/AdminPanelProvider.php; views/filament/admin/; Widgets/ |
+| DB, schema, dữ liệu mẫu | database/migrations/; database/seeders/; ThanhDoOfficialDataSync.php; Models/ |
+| Auth, quyền admin | User.php; AdminPanelProvider.php; Users/; config/auth.php |
+| Phân trang | AppServiceProvider.php; views/components/pagination.blade.php; controller |
+
+### Nguyên tắc làm việc
+
+1. Xem branch/commit và Git status trước khi thay đổi; bảo toàn chỉnh sửa có sẵn của chủ dự án.
+2. Dùng route name, slug, query scopes, cấu trúc Resource/Schemas/Tables sẵn có; không tạo stack/framework mới nếu không có yêu cầu.
+3. Nội dung public phải giữ điều kiện xuất bản/công khai. Dùng Blade escape bình thường; raw HTML chỉ theo luồng nội dung đã xác minh.
+4. Khi chỉnh schema, thêm migration tương thích, không tự reset DB hay chạy đồng bộ dữ liệu thật.
+5. Không tự phục hồi module bị tắt; báo rõ tác động và thực hiện khi được yêu cầu.
+6. Chỉ sửa phạm vi cần thiết; kiểm tra route/view/model, chạy test/build phù hợp nếu môi trường cho phép. Nêu rõ nếu chưa chạy được.
+7. Cập nhật README cùng các thay đổi lớn về module, schema, URL, công nghệ hay quy trình khởi tạo, để đây luôn là bản đồ dự án đáng tin cậy.
+
+## 12. Tài liệu thiết kế tham khảo
+
+- [PROJECT_PLAN.md](docs/PROJECT_PLAN.md) — mục tiêu, phạm vi, kế hoạch.
+- [SYSTEM_ARCHITECTURE.md](docs/SYSTEM_ARCHITECTURE.md) — kiến trúc thiết kế ban đầu.
+- [DATABASE_DESIGN.md](docs/DATABASE_DESIGN.md) — mô hình dữ liệu thiết kế (khác schema hiện tại ở module bị xóa).
+- [SITEMAP.md](docs/SITEMAP.md) — sitemap ban đầu (có các route chưa hoạt động).
+- [UI_DESIGN_GUIDE.md](docs/UI_DESIGN_GUIDE.md) — quy ước thiết kế giao diện.
+- [DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md) — lộ trình ban đầu, không dùng ô checkbox làm bằng chứng triển khai.
+
+**Thứ tự ưu tiên khi tài liệu khác thực tế:** mã nguồn và lockfile hiện hành → README cập nhật → tài liệu thiết kế trong docs/.
