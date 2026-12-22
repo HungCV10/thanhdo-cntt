@@ -32,7 +32,8 @@ final class ArticleSanitizer
         }
 
         if ($word) {
-            $config = $config->allowAttribute('style', ['p', 'span', 'div', 'td', 'th', 'h2', 'h3', 'h4'])
+            $config = $config->allowElement('ol', ['start', 'type'])
+                ->allowAttribute('style', ['p', 'span', 'div', 'td', 'th', 'h2', 'h3', 'h4', 'h5', 'h6'])
                 ->withAttributeSanitizer(new WordStyleSanitizer);
         }
 

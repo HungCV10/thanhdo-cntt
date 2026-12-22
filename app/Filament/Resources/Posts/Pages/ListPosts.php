@@ -92,8 +92,12 @@ class ListPosts extends ListRecords
                                 DocumentValidator::removeTemporaryFile($file);
                                 throw new InvalidArgumentException('Tổng dung lượng vượt 50 MB.');
                             }
-                            $drafts->create($file, auth()->id(), $data['category_id'], $data['layout_style'], $data['is_featured'] ?? false);
+                            $warnings = [];
+                            $drafts->create($file, auth()->id(), $data['category_id'], $data['layout_style'], $data['is_featured'] ?? false, $warnings);
                             $created++;
+                            foreach ($warnings as $warning) {
+                                $errors[] = 'Tệp '.($index + 1).': '.$warning;
+                            }
                         } catch (InvalidArgumentException $error) {
                             $errors[] = 'Tệp '.($index + 1).': '.$error->getMessage();
                         } catch (Throwable $error) {

@@ -99,6 +99,53 @@
                 padding-left: 1.25rem;
                 margin-bottom: 0.45rem;
             }
+            .tdu-imported-article {
+                overflow-wrap: anywhere;
+            }
+            .tdu-imported-article img {
+                max-width: 100%;
+                height: auto;
+            }
+            .tdu-imported-article figure {
+                margin: 1.5rem 0;
+                text-align: center;
+            }
+            .tdu-imported-article figure img {
+                margin-inline: auto;
+            }
+            .tdu-imported-article figcaption {
+                font-size: .875rem;
+                color: #475569;
+            }
+            .tdu-imported-article ul {
+                list-style: disc;
+                padding-inline-start: 1.5rem;
+            }
+            .tdu-imported-article ol {
+                list-style-type: decimal;
+                padding-inline-start: 1.5rem;
+            }
+            .tdu-imported-article ol[type="a"] { list-style-type: lower-alpha; }
+            .tdu-imported-article ol[type="A"] { list-style-type: upper-alpha; }
+            .tdu-imported-article ol[type="i"] { list-style-type: lower-roman; }
+            .tdu-imported-article ol[type="I"] { list-style-type: upper-roman; }
+            .tdu-imported-article div:has(> table) {
+                overflow-x: auto;
+                max-width: 100%;
+            }
+            .tdu-imported-article table {
+                width: 100%;
+                border-collapse: collapse;
+            }
+            .tdu-imported-article th, .tdu-imported-article td {
+                border: 1px solid #cbd5e1;
+                padding: .5rem;
+                vertical-align: top;
+                min-width: 5rem;
+            }
+            .tdu-imported-article th {
+                background: #f1f5f9;
+            }
             .tdu-layout-academic {
                 background: #f8fafc;
                 border: 1px solid #cbd5e1;

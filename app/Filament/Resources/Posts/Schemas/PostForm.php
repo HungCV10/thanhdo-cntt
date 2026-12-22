@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Posts\Schemas;
 
 use App\Services\DocumentArticleImporter;
 use App\Services\Documents\DocumentValidator;
+use App\Services\Documents\ImportDraft;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\RichEditor;
@@ -14,7 +15,6 @@ use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
-use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Throwable;
@@ -60,18 +60,21 @@ class PostForm
 
                                 $set('title', $parsed['title']);
                                 if ($operation === 'create') {
-                                    $set('slug', Str::slug($parsed['title']).'-'.Str::lower(Str::random(4)));
+                                    $set('slug', ImportDraft::uniqueSlug($parsed['title']));
                                 }
                                 $set('status', 'draft');
                                 $set('excerpt', $parsed['excerpt']);
                                 $set('content', $parsed['content']);
+                                $set('seo_title', $parsed['seo_title']);
+                                $set('seo_description', $parsed['seo_description']);
                                 if ($parsed['thumbnail']) {
                                     $set('thumbnail', [$parsed['thumbnail']]);
                                 }
 
-                                Notification::make()->success()->title('Đã nhập nội dung vào biểu mẫu')
-                                    ->body('Trạng thái đã chuyển sang bản nháp. Lưu bản nháp của bài đang đăng sẽ gỡ bài khỏi website.')
-                                    ->send();
+                                $notification = Notification::make()->title('Đã nhập nội dung vào biểu mẫu')
+                                    ->body('Trạng thái đã chuyển sang bản nháp. Lưu bản nháp của bài đang đăng sẽ gỡ bài khỏi website. '.implode(' ', $parsed['warnings']));
+                                $parsed['warnings'] ? $notification->warning()->persistent() : $notification->success();
+                                $notification->send();
                             }),
                     ]),
 
@@ -86,7 +89,11 @@ class PostForm
                             ->required()
                             ->maxLength(255)
                             ->live(onBlur: true)
-                            ->afterStateUpdated(fn ($state, callable $set) => $set('slug', Str::slug($state)))
+                            ->afterStateUpdated(function ($state, callable $set, string $operation): void {
+                                if ($operation === 'create') {
+                                    $set('slug', ImportDraft::uniqueSlug($state ?? ''));
+                                }
+                            })
                             ->columnSpanFull(),
                         TextInput::make('slug')
                             ->label('Đường dẫn tĩnh (URL Slug)')

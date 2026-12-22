@@ -12,19 +12,26 @@ final class ImportDraft
 {
     public function __construct(private readonly DocumentArticleImporter $importer) {}
 
-    public function create(UploadedFile $file, int $author, int $category, string $layout, bool $featured): Post
+    public static function uniqueSlug(string $title): string
+    {
+        $base = rtrim(Str::substr(Str::slug($title), 0, 240), '-') ?: 'bai-viet-'.Str::lower(Str::random(6));
+        $slug = $base;
+        for ($suffix = 1; Post::where('slug', $slug)->exists(); $suffix++) {
+            $slug = $base.'-'.$suffix;
+        }
+
+        return $slug;
+    }
+
+    public function create(UploadedFile $file, int $author, int $category, string $layout, bool $featured, ?array &$warnings = null): Post
     {
         $parsed = $this->importer->import($file, $layout);
+        $warnings = $parsed['warnings'];
+        unset($parsed['warnings']);
         try {
-            $base = Str::slug($parsed['title']) ?: 'bai-viet-'.Str::lower(Str::random(6));
-            $slug = $base;
-            for ($suffix = 1; Post::where('slug', $slug)->exists(); $suffix++) {
-                $slug = $base.'-'.$suffix;
-            }
-
             return Post::create([
                 ...$parsed,
-                'slug' => $slug,
+                'slug' => self::uniqueSlug($parsed['title']),
                 'category_id' => $category,
                 'user_id' => $author,
                 'status' => 'draft',
