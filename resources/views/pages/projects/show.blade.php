@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', $project->title . ' – Dự án sinh viên CNTT')
-@section('description', $project->problem_statement ?: $project->solution)
+@section('description', $project->problem_statement ?: $project->solution ?: $project->title)
 
 @section('content')
 
