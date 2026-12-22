@@ -12,7 +12,9 @@ class SyncThanhDoOfficialData extends Command
     /**
      * Tên lệnh và tham số Artisan.
      */
-    protected $signature = 'tdu:sync-official {--force : Bỏ qua kiểm tra phiên bản và đồng bộ lại toàn bộ dữ liệu chuẩn}';
+    protected $signature = 'tdu:sync-official
+        {--dry-run : Đếm bản ghi còn thiếu, không ghi dữ liệu hoặc tải ảnh}
+        {--force : Bỏ qua kiểm tra phiên bản, vẫn giữ các bản ghi hiện có}';
 
     /**
      * Mô tả lệnh Artisan.
@@ -31,15 +33,22 @@ class SyncThanhDoOfficialData extends Command
             ->where('value', ThanhDoOfficialDataSync::SYNC_VERSION)
             ->exists();
 
-        if ($alreadySynced && ! $this->option('force')) {
-            $this->info('Dữ liệu đã ở phiên bản mới nhất (' . ThanhDoOfficialDataSync::SYNC_VERSION . '). Dùng --force để đồng bộ lại.');
+        $preview = (bool) $this->option('dry-run');
+        if ($alreadySynced && ! $this->option('force') && ! $preview) {
+            $this->info('Dữ liệu đã ở phiên bản mới nhất ('.ThanhDoOfficialDataSync::SYNC_VERSION.'). Dùng --force để đồng bộ lại.');
 
             return self::SUCCESS;
         }
 
-        $this->info('Đang đồng bộ dữ liệu chuẩn Khoa CNTT – Đại học Thành Đô...');
-        ThanhDoOfficialDataSync::syncAll();
-        $this->info('Đồng bộ hoàn tất (phiên bản: ' . ThanhDoOfficialDataSync::SYNC_VERSION . ').');
+        try {
+            $summary = ThanhDoOfficialDataSync::syncAll(dryRun: $preview);
+        } catch (\Throwable $error) {
+            report($error);
+            $this->error('Đồng bộ thất bại. Kiểm tra admin đang hoạt động, schema và nhật ký ứng dụng.');
+
+            return self::FAILURE;
+        }
+        $this->info(($preview ? 'Dự kiến thêm' : 'Đã thêm').': '.$summary['created'].'. Giữ nguyên: '.$summary['kept'].'.');
 
         return self::SUCCESS;
     }

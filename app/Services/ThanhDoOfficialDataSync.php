@@ -11,20 +11,15 @@ use App\Models\ResearchProject;
 use App\Models\SiteSetting;
 use App\Models\StudentProject;
 use App\Models\User;
-use Illuminate\Database\Schema\Blueprint;
+use GuzzleHttp\Psr7\Utils;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
-/**
- * ThanhDoOfficialDataSync
- *
- * Đồng bộ hóa chuẩn CSDL và dữ liệu từ trang chủ https://thanhdo.edu.vn/
- * vào cơ sở dữ liệu (Categories, Posts, Events, StudentProjects, ResearchProjects, Partners, SiteSettings).
- * Bảo toàn toàn bộ dữ liệu do Admin tự thêm mới (sử dụng updateOrCreate thay vì xóa trắng).
- */
+/** Chỉ bổ sung dữ liệu còn thiếu, bảo toàn các bản ghi đã được biên tập. */
 class ThanhDoOfficialDataSync
 {
     public const SYNC_VERSION = 'thanhdo_official_v2026_5_clean_thumbnails';
@@ -68,46 +63,6 @@ class ThanhDoOfficialDataSync
     }
 
     /**
-     * Chuẩn hóa cấu trúc cột ENUM trên MySQL (bảo toàn toàn bộ các bảng module của hệ thống).
-     */
-    public static function standardizeDatabaseSchema(): void
-    {
-        // Dọn cột tuyển sinh THPT cũ (high_school, grade) khỏi consultation_requests nếu còn từ schema cũ
-        if (Schema::hasTable('consultation_requests')) {
-            foreach (['high_school', 'grade'] as $col) {
-                if (Schema::hasColumn('consultation_requests', $col)) {
-                    try {
-                        Schema::table('consultation_requests', function (Blueprint $table) use ($col) {
-                            $table->dropColumn($col);
-                        });
-                    } catch (\Throwable $e) {
-                        // Bỏ qua nếu lỗi driver
-                    }
-                }
-            }
-        }
-
-        // Chuẩn hóa kiểu dữ liệu cột status / type trên MySQL (tránh lỗi ENUM nghiêm ngặt khi lưu từ Filament)
-        if (DB::getDriverName() === 'mysql') {
-            $alterStatements = [
-                "ALTER TABLE `posts` MODIFY COLUMN `status` VARCHAR(30) NOT NULL DEFAULT 'published'",
-                "ALTER TABLE `events` MODIFY COLUMN `status` VARCHAR(30) NOT NULL DEFAULT 'upcoming'",
-                "ALTER TABLE `consultation_requests` MODIFY COLUMN `status` VARCHAR(30) NOT NULL DEFAULT 'new'",
-                "ALTER TABLE `research_projects` MODIFY COLUMN `type` VARCHAR(50) NOT NULL DEFAULT 'research'",
-                "ALTER TABLE `research_projects` MODIFY COLUMN `year` SMALLINT UNSIGNED NULL",
-            ];
-
-            foreach ($alterStatements as $sql) {
-                try {
-                    DB::statement($sql);
-                } catch (\Throwable $e) {
-                    // Bỏ qua nếu bảng chưa tồn tại
-                }
-            }
-        }
-    }
-
-    /**
      * Quét thêm các URL ảnh thực tế trên trang chủ https://thanhdo.edu.vn/ và tải về storage/app/public/tdu-official/
      */
     protected static function collectAndStoreOfficialImages(): array
@@ -116,12 +71,13 @@ class ThanhDoOfficialDataSync
 
         try {
             $response = Http::timeout(4)
-                ->withoutVerifying()
+                ->withoutRedirecting()
+                ->withOptions(['verify' => true, 'stream' => true])
                 ->withHeaders(['User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'])
                 ->get('https://thanhdo.edu.vn/');
 
             if ($response->successful()) {
-                $html = $response->body();
+                $html = Utils::copyToString($response->toPsrResponse()->getBody(), 2 * 1024 * 1024);
                 if (preg_match_all('/https:\/\/thanhdo\.edu\.vn\/wp-content\/uploads\/[^"\'\s\)\>]+\.(?:jpg|jpeg)/i', $html, $matches)) {
                     foreach ($matches[0] as $foundUrl) {
                         if (preg_match('/-(150x150|100x100|300x\d+|60x\d+)\.|logo|icon|banner-mobile/i', $foundUrl)) {
@@ -145,19 +101,24 @@ class ThanhDoOfficialDataSync
             $ext = strtolower(pathinfo(parse_url($url, PHP_URL_PATH) ?: '', PATHINFO_EXTENSION)) ?: 'jpg';
             $relativePath = 'tdu-official/thanhdo-img-' . ($index + 1) . '.' . $ext;
 
-            if (Storage::disk('public')->exists($relativePath) && Storage::disk('public')->size($relativePath) > 1000) {
-                $storedPaths[] = $relativePath;
+            if (Storage::disk('public')->exists($relativePath)) {
+                $storedPaths[] = Storage::disk('public')->size($relativePath) > 1000 ? $relativePath : $url;
                 continue;
             }
 
             try {
                 $imgResp = Http::timeout(4)
-                    ->withoutVerifying()
+                    ->withoutRedirecting()
+                    ->withOptions(['verify' => true, 'stream' => true])
                     ->withHeaders(['User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'])
                     ->get($url);
 
-                if ($imgResp->successful() && strlen($imgResp->body()) > 1000) {
-                    Storage::disk('public')->put($relativePath, $imgResp->body());
+                $stream = $imgResp->toPsrResponse()->getBody();
+                $bytes = Utils::copyToString($stream, 5 * 1024 * 1024 + 1);
+                $info = @getimagesizefromstring($bytes);
+                if ($imgResp->ok() && strlen($bytes) <= 5 * 1024 * 1024
+                    && ($info[2] ?? null) === IMAGETYPE_JPEG && $info[0] * $info[1] <= 25000000
+                    && Storage::disk('public')->put($relativePath, $bytes)) {
                     $storedPaths[] = $relativePath;
                 } else {
                     $storedPaths[] = $url;
@@ -183,25 +144,29 @@ class ThanhDoOfficialDataSync
         return '/storage/' . ltrim($pathOrUrl, '/');
     }
 
-    public static function syncAll(): void
+    public static function syncAll(bool $dryRun = false, bool $demo = false): array
     {
-        self::standardizeDatabaseSchema();
+        $authorId = User::where('role', 'admin')->where('is_active', true)->orderBy('id')->value('id');
+        if (! $authorId && ! $dryRun) {
+            throw new \RuntimeException('Cần quản trị viên hoạt động. Hãy chạy php artisan tdu:create-admin.');
+        }
 
-        Schema::disableForeignKeyConstraints();
+        $images = $dryRun ? array_values(self::VERIFIED_TDU_IMAGES) : self::collectAndStoreOfficialImages();
+        $apply = fn () => self::applyMissing($authorId, $images, $dryRun, $demo);
 
-        $admin = User::firstOrCreate(
-            ['email' => 'admin@thanhdo.edu.vn'],
-            [
-                'name'              => 'Quản trị viên Khoa CNTT',
-                'password'          => bcrypt('Admin@123456'),
-                'role'              => 'admin',
-                'is_active'         => true,
-                'email_verified_at' => now(),
-            ]
-        );
-        $authorId = $admin->id;
+        return $dryRun ? $apply() : DB::transaction($apply);
+    }
 
-        $officialImages = self::collectAndStoreOfficialImages();
+    private static function applyMissing(?int $authorId, array $officialImages, bool $dryRun, bool $demo): array
+    {
+        $summary = ['created' => 0, 'kept' => 0];
+        $add = static function (string $model, array $key, array $values) use (&$summary, $dryRun): Model {
+            $record = $dryRun ? $model::firstOrNew($key, $values) : $model::firstOrCreate($key, $values);
+            $new = $dryRun ? ! $record->exists : $record->wasRecentlyCreated;
+            $summary[$new ? 'created' : 'kept']++;
+
+            return $record;
+        };
 
         // 1. CẤU HÌNH HỆ THỐNG CHUẨN THANHDO.EDU.VN
         $settings = [
@@ -214,18 +179,16 @@ class ThanhDoOfficialDataSync
             ['key' => 'email',        'value' => 'daihocthanhdo@thanhdouni.edu.vn', 'group' => 'contact', 'label' => 'Email chính thức'],
             ['key' => 'website',      'value' => 'https://thanhdo.edu.vn', 'group' => 'contact', 'label' => 'Website trường'],
             ['key' => 'hero_banner',  'value' => self::pickImage($officialImages, 0), 'group' => 'general', 'label' => 'Ảnh Banner Trang chủ'],
-            ['key' => 'data_sync_version', 'value' => self::SYNC_VERSION, 'group' => 'system', 'label' => 'Phiên bản đồng bộ dữ liệu'],
         ];
 
         foreach ($settings as $s) {
-            SiteSetting::updateOrCreate(
+            $add(SiteSetting::class,
                 ['key' => $s['key']],
                 ['value' => $s['value'], 'group' => $s['group'], 'label' => $s['label']]
             );
         }
 
         // 2. CHUẨN HÓA 06 DANH MỤC BÀI VIẾT ĐỒNG BỘ VỚI CÁC TRANG MENU FRONTEND
-        // Không xóa bài viết của người dùng; tự động ánh xạ bài viết từ danh mục cũ sang 6 danh mục chuẩn.
         $standardCategories = [
             'tin-tuc-su-kien' => [
                 'name'        => 'Tin tức & Sự kiện Khoa',
@@ -261,38 +224,11 @@ class ThanhDoOfficialDataSync
 
         $catModels = [];
         foreach ($standardCategories as $slug => $meta) {
-            $catModels[$slug] = Category::updateOrCreate(
+            $catModels[$slug] = $add(Category::class,
                 ['slug' => $slug],
                 $meta
             );
         }
-
-        // Ánh xạ các danh mục cũ (nếu có) sang danh mục chuẩn trước khi dọn danh mục thừa
-        $legacySlugMap = [
-            'tin-tuc-hoat-dong-khoa'  => 'tin-tuc-su-kien',
-            'tin-tuc'                 => 'tin-tuc-su-kien',
-            'su-kien'                 => 'tin-tuc-su-kien',
-            'thong-bao'               => 'tin-tuc-su-kien',
-            'khoa-hoc-du-lieu-va-httt'=> 'nganh-khoa-hoc-du-lieu',
-            'cong-nghe-ai'            => 'nganh-khoa-hoc-du-lieu',
-            'hop-tac-quoc-te'         => 'hoc-ky-doanh-nghiep-will',
-            'tuyen-dung-thuc-tap'     => 'hoc-ky-doanh-nghiep-will',
-        ];
-
-        foreach ($legacySlugMap as $oldSlug => $newSlug) {
-            $oldCat = Category::where('slug', $oldSlug)->first();
-            if ($oldCat && isset($catModels[$newSlug]) && $oldCat->id !== $catModels[$newSlug]->id) {
-                Post::where('category_id', $oldCat->id)->update(['category_id' => $catModels[$newSlug]->id]);
-            }
-        }
-
-        $validCategoryIds = collect($catModels)->pluck('id')->all();
-        // Đảm bảo mọi bài viết đều thuộc 1 trong 6 danh mục hợp lệ
-        Post::whereNotIn('category_id', $validCategoryIds)
-            ->update(['category_id' => $catModels['tin-tuc-su-kien']->id]);
-
-        // Xóa các danh mục cũ không nằm trong 6 danh mục chuẩn
-        Category::whereNotIn('slug', array_keys($standardCategories))->delete();
 
         // 3. BÀI VIẾT CHÍNH THỨC CHO CẢ 06 DANH MỤC (Dùng ảnh chụp thực tế sắc nét, không dùng ảnh logo PNG)
         $img0 = 'https://thanhdo.edu.vn/wp-content/uploads/2023/04/IMG_5188-1-1024x683.jpg';
@@ -400,7 +336,7 @@ class ThanhDoOfficialDataSync
         ];
 
         foreach ($posts as $p) {
-            Post::updateOrCreate(
+            $add(Post::class,
                 ['slug' => $p['slug']],
                 array_merge($p, [
                     'user_id' => $authorId,
@@ -450,7 +386,7 @@ class ThanhDoOfficialDataSync
         ];
 
         foreach ($events as $e) {
-            Event::updateOrCreate(['slug' => $e['slug']], $e);
+            $add(Event::class, ['slug' => $e['slug']], $e);
         }
 
         // 5. ĐỒ ÁN & SẢN PHẨM CÔNG NGHỆ SINH VIÊN KÈM ẢNH THỰC TẾ
@@ -494,7 +430,7 @@ class ThanhDoOfficialDataSync
         ];
 
         foreach ($projects as $pr) {
-            StudentProject::updateOrCreate(['slug' => $pr['slug']], $pr);
+            $add(StudentProject::class, ['slug' => $pr['slug']], $pr);
         }
 
         // 6. ĐỀ TÀI NGHIÊN CỨU KHOA HỌC & CÔNG BỐ
@@ -535,7 +471,7 @@ class ThanhDoOfficialDataSync
         ];
 
         foreach ($researches as $r) {
-            ResearchProject::updateOrCreate(['slug' => $r['slug']], $r);
+            $add(ResearchProject::class, ['slug' => $r['slug']], $r);
         }
 
         // 7. DOANH NGHIỆP ĐỐI TÁC CHIẾN LƯỢC TỪ THANHDO.EDU.VN
@@ -603,11 +539,11 @@ class ThanhDoOfficialDataSync
         ];
 
         foreach ($partners as $pt) {
-            Partner::updateOrCreate(['slug' => $pt['slug']], $pt);
+            $add(Partner::class, ['slug' => $pt['slug']], $pt);
         }
 
         // 8. HỘP THƯ LIÊN HỆ MẪU (Chỉ tạo nếu chưa có)
-        if (ConsultationRequest::count() === 0) {
+        if ($demo && ! $dryRun && ! ConsultationRequest::exists()) {
             ConsultationRequest::create([
                 'full_name' => 'Ban Tuyển dụng – Khối Dữ liệu & Hệ thống Doanh nghiệp',
                 'phone' => '0934078668',
@@ -618,6 +554,12 @@ class ThanhDoOfficialDataSync
             ]);
         }
 
-        Schema::enableForeignKeyConstraints();
+        if (! $dryRun) {
+            SiteSetting::updateOrCreate(['key' => 'data_sync_version'], [
+                'value' => self::SYNC_VERSION, 'group' => 'system', 'label' => 'Phiên bản đồng bộ dữ liệu',
+            ]);
+        }
+
+        return $summary;
     }
 }

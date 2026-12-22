@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Users\Schemas;
 
+use App\Models\User;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -26,6 +27,10 @@ class UserForm
                 TextInput::make('password')
                     ->label('Mật khẩu')
                     ->password()
+                    ->autocomplete('new-password')
+                    ->afterStateHydrated(fn (TextInput $component) => $component->state(null))
+                    ->rules(fn () => User::passwordRules())
+                    ->helperText('Ít nhất 12 ký tự gồm chữ và số, tối đa 72 byte. Để trống khi sửa nếu muốn giữ mật khẩu cũ.')
                     ->dehydrated(fn ($state) => filled($state))
                     ->required(fn (string $operation): bool => $operation === 'create')
                     ->maxLength(255),
@@ -35,7 +40,7 @@ class UserForm
                         'admin' => 'Quản trị viên (Admin)',
                         'user' => 'Người dùng thường (User)',
                     ])
-                    ->default('admin')
+                    ->default('user')
                     ->required(),
                 Toggle::make('is_active')
                     ->label('Kích hoạt tài khoản')

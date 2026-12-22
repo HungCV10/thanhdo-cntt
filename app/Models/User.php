@@ -3,11 +3,13 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Foundation\Auth\User as Authenticatable;
-use Illuminate\Notifications\Notifiable;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+use Illuminate\Validation\Rules\Password;
 
 /**
  * Model User – Tài khoản người dùng hệ thống
@@ -19,6 +21,23 @@ use Filament\Panel;
 class User extends Authenticatable implements FilamentUser
 {
     use HasFactory, Notifiable;
+
+    public function posts(): HasMany
+    {
+        return $this->hasMany(Post::class);
+    }
+
+    public static function passwordRules(): array
+    {
+        return [
+            Password::min(12)->letters()->numbers(),
+            static function (string $attribute, mixed $value, \Closure $fail): void {
+                if (is_string($value) && strlen($value) > 72) {
+                    $fail('Mật khẩu không được vượt quá 72 byte.');
+                }
+            },
+        ];
+    }
 
     /**
      * Các trường được phép gán hàng loạt (mass assignment).
@@ -48,8 +67,8 @@ class User extends Authenticatable implements FilamentUser
     {
         return [
             'email_verified_at' => 'datetime',
-            'password'          => 'hashed',   // Tự động hash khi lưu
-            'is_active'         => 'boolean',
+            'password' => 'hashed',   // Tự động hash khi lưu
+            'is_active' => 'boolean',
         ];
     }
 

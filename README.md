@@ -132,7 +132,8 @@ Các Resource trên có trang list/create/edit; thao tác xóa tùy cấu hình 
 ### Phân quyền và liên hệ
 
 - `User::canAccessPanel()` chỉ cho role admin **và** is_active=true; role user không vào admin.
-- Password được cast hashed, password và remember_token ẩn khi serialize. Laravel web middleware hỗ trợ session/CSRF; Filament có Authenticate.
+- Password được cast hashed, password và remember_token ẩn khi serialize. Laravel web middleware hỗ trợ session/CSRF; Filament có Authenticate. Mật khẩu mới cần ít nhất 12 ký tự có chữ và số, tối đa 72 byte. Form tạo mặc định role user. Admin không thể tự xóa, khóa hoặc hạ quyền. Với tài khoản có bài viết, dùng chức năng khóa thay cho xóa.
+- Khi sửa mật khẩu, quyền, email hoặc trạng thái qua CMS, hệ thống đổi remember token và thu hồi các phiên DB của tài khoản nếu dùng session driver database. Driver khác cần cơ chế thu hồi phù hợp hạ tầng. Cookie phiên mặc định Secure khi APP_ENV=production, cần HTTPS.
 - Không thấy route đăng ký/đăng nhập công khai riêng hoặc phân quyền chi tiết theo module; website public không cần đăng nhập.
 - Form liên hệ yêu cầu full_name, phone hợp lệ theo regex VN; email/topic/message tùy chọn. Request tạo status new, lưu IP, rate limit 5 lần/phút/IP. Admin theo dõi status new/contacted/completed/cancelled và admin_note. Chưa có luồng gửi email tự động ở ContactController.
 - Không đưa dữ liệu liên hệ thực tế hay mật khẩu quản trị vào Git, README hoặc log công khai.
@@ -185,14 +186,12 @@ Hai luồng dùng `DocumentArticleImporter::import(UploadedFile, layoutStyle)` v
 
 [ThanhDoOfficialDataSync.php](app/Services/ThanhDoOfficialDataSync.php) chứa dữ liệu khởi tạo được hard-code cho website, kết hợp tải một số ảnh từ thanhdo.edu.vn xuống public disk (`tdu-official/`) và fallback URL ngoài. Đây **không phải** API đồng bộ toàn bộ nội dung trực tiếp từ website trường; phải xác minh nội dung mẫu trước khi công bố thật.
 
-- DatabaseSeeder gọi AdminUserSeeder, sau đó DemoDataSeeder; DemoDataSeeder gọi syncAll().
-- Lệnh `php artisan tdu:sync-official` kiểm tra bảng và phiên bản site_settings.data_sync_version.
-- Phiên bản hiện tại: `thanhdo_official_v2026_5_clean_thumbnails`.
-- `--force` bỏ qua kiểm tra phiên bản.
-- ensureSynced() tồn tại trong service, nhưng chưa thấy được gọi từ provider/controller/routes; không mặc định coi dữ liệu tự đồng bộ mỗi request.
-- syncAll() chuẩn hóa một số kiểu cột MySQL, bỏ cột liên hệ cũ nếu còn, tắt/bật foreign key constraints, tạo/cập nhật setting và category theo key/slug, upsert bài/sự kiện/đồ án/nghiên cứu/đối tác theo slug, thêm liên hệ mẫu khi bảng trống.
-
-**Cảnh báo:** chạy lại seed/sync có thể ghi đè bản ghi trùng slug/key. Service còn xóa category ngoài sáu slug chuẩn sau khi ánh xạ một số category cũ; không cam kết bảo toàn mọi custom category. AdminUserSeeder dùng updateOrCreate nên chạy lại có thể đặt lại mật khẩu admin mặc định. Hãy sao lưu database, kiểm tra dữ liệu và chỉ chạy những lệnh này có chủ đích. Không seed lại production vô điều kiện.
+- Sau migration trên cơ sở dữ liệu mới, chạy lệnh tương tác `php artisan tdu:create-admin` để nhập tên, email và mật khẩu ẩn hai lần. Lệnh chỉ dùng khi chưa có admin hoạt động. Không cấp quyền lại cho email đã tồn tại.
+- `AdminUserSeeder` chỉ kiểm tra điều kiện có admin hoạt động. `DemoDataSeeder` bổ sung dữ liệu mẫu và tạo liên hệ mẫu khi hộp thư trống. Dữ liệu mẫu có thể được công khai ngay. Chỉ seed trên môi trường mới được phép.
+- `php artisan tdu:sync-official --dry-run` đếm các bản ghi còn thiếu và đã có theo slug/key, kể cả khi phiên bản hiện tại đã đồng bộ. Không tải ảnh, không ghi dữ liệu. Thống kê không bao gồm cờ phiên bản hoặc liên hệ demo.
+- Lệnh đồng bộ thông thường kiểm tra `site_settings.data_sync_version`. `--force` chỉ bỏ qua kiểm tra phiên bản. Các bản ghi trùng slug/key được giữ nguyên, kể cả bài nháp. Không đổi schema, chuyển chuyên mục, xóa dữ liệu hay tạo tài khoản. Bài mẫu mới sử dụng admin hoạt động có ID nhỏ nhất làm tác giả.
+- Tải ảnh qua HTTPS có xác minh chứng chỉ, không theo chuyển hướng. Tệp mới phải là JPEG tối đa 5 MB, 25 megapixel. Khi tải thất bại dùng URL dự phòng. Tải ảnh diễn ra trước giao dịch DB nên ảnh đã lưu có thể còn lại nếu giao dịch thất bại.
+- Các thay đổi DB và cập nhật phiên bản nằm trong một giao dịch. Sao lưu và kiểm tra môi trường trước khi đồng bộ vì nội dung mới có thể hiển thị công khai.
 
 ## 8. Trạng thái hiện tại và phần còn tồn tại từ thiết kế cũ
 
@@ -263,13 +262,19 @@ php artisan migrate
 php artisan storage:link
 ~~~
 
-Chỉ với database local mới/rỗng nếu muốn có nội dung khởi tạo:
+Sau migration, tạo tài khoản quản trị đầu tiên bằng lệnh sau trong terminal hỗ trợ nhập ẩn.
+
+~~~bash
+php artisan tdu:create-admin
+~~~
+
+Chỉ với database local mới và đã có quản trị viên, nếu muốn có nội dung mẫu:
 
 ~~~bash
 php artisan db:seed
 ~~~
 
-Nếu không muốn dữ liệu mẫu, tạo quản trị viên bằng `php artisan make:filament-user` rồi bảo đảm role=admin, is_active=true bằng cách quản trị phù hợp với model User. Không công khai thông tin đăng nhập mặc định của seeder; thay ngay khi sử dụng.
+Nếu không cần dữ liệu mẫu, bỏ qua bước seed.
 
 Chạy hai terminal:
 
@@ -303,12 +308,12 @@ Không chạy migrate:fresh, db:wipe, seed hoặc sync --force trên database đ
 - Header/footer, responsive menu, search toàn site và meta SEO trong layouts/app.blade.php. AppServiceProvider đặt pagination view components.pagination.
 - Sửa UI trang tương ứng trong resources/views/pages/; sửa theme admin qua AdminPanelProvider và các Blade render hooks. Tránh làm hỏng layout imported articles.
 - Production: web root phải trỏ public/, kết nối DB đúng, APP_ENV=production, APP_DEBUG=false, APP_URL đúng HTTPS, storage link/quyền ghi đúng; build assets, migrate có sao lưu, cấu hình worker nếu phát sinh job. Không commit .env, database thật, uploads hoặc credentials.
-- Xóa/đổi ngay tài khoản mẫu khi triển khai; hiện seeder có mật khẩu hard-code và in thông tin đăng nhập. Đồng bộ ảnh đang dùng withoutVerifying(); cần bật xác minh TLS và kiểm tra lỗi trước khi dùng production.
+- Rà soát các tài khoản mẫu được tạo bởi phiên bản cũ. Bản cập nhật không tự đổi mật khẩu hiện có. Bảo đảm máy chủ có CA hợp lệ để xác minh TLS.
 - Kiểm tra bảo mật importer/render raw HTML như mục 6; xem lại validation upload, giới hạn kích thước và dọn file tạm.
 - Sitemap phát sinh các URL chính, Post và StudentProject; chưa bao gồm toàn bộ detail event/research/partner. Kiểm tra SEO URL ảnh ngoài vì một số view xử lý URL tuyệt đối và path tương đối khác nhau.
 - Chạy `php vendor/bin/phpunit` từ thư mục gốc với PHP có PDO SQLite. Để kiểm tra riêng quyền Admin, dùng `php vendor/bin/phpunit --filter=AdminAccessTest`.
 - `phpunit.xml` ép dùng SQLite `:memory:`. Mỗi Feature test chạy migration trên kết nối mới, không seed. `Tests\TestCase` chỉ dùng file môi trường `.env.testing` nếu có, tạo khóa tạm và dừng nếu có cache cấu hình hoặc kết nối không phù hợp. Chạy trên bản phát triển không có cache cấu hình. Không cần sao chép `.env` thật.
-- Feature test kiểm tra trang công khai, quyền CMS, thời điểm xuất bản, đồ án riêng tư, sitemap, import và thao tác Livewire liên quan. Test bỏ qua Vite và dùng phiên đăng nhập giả lập. Cần kiểm tra trình duyệt và đăng nhập thực tế riêng. Unit hiện là test ví dụ. Chưa có test gửi liên hệ và đồng bộ dữ liệu.
+- Feature test kiểm tra trang công khai, quyền CMS, thời điểm xuất bản, đồ án riêng tư, sitemap, import và thao tác Livewire liên quan. Test bỏ qua Vite và dùng phiên đăng nhập giả lập. Cần kiểm tra trình duyệt và đăng nhập thực tế riêng. Unit hiện là test ví dụ. Có test quản lý tài khoản và đồng bộ với HTTP giả lập. Chưa có test gửi liên hệ.
 - Các vấn đề này là ghi nhận khi đọc code, không phải bản vá hoặc kết quả kiểm thử thực tế.
 
 ## 11. Bản đồ đọc nhanh dành cho AI/Codex

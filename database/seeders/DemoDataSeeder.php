@@ -12,6 +12,6 @@ class DemoDataSeeder extends Seeder
      */
     public function run(): void
     {
-        ThanhDoOfficialDataSync::syncAll();
+        ThanhDoOfficialDataSync::syncAll(demo: true);
     }
 }
