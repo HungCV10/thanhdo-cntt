@@ -168,20 +168,18 @@ Các model còn quan hệ Post::images(), Lecturer::projects(), PostImage::post(
 
 **File cần đọc:** [DocumentArticleImporter.php](app/Services/DocumentArticleImporter.php), [ListPosts.php](app/Filament/Resources/Posts/Pages/ListPosts.php), [PostForm.php](app/Filament/Resources/Posts/Schemas/PostForm.php), [show.blade.php](resources/views/pages/posts/show.blade.php).
 
-Có hai cách nhập:
+1. Trong danh sách bài viết, chọn tài liệu, chuyên mục và bố cục. Action tạo từng bản nháp với tác giả đang đăng nhập và `published_at` trống. Lỗi chuyển đổi được báo theo thứ tự tệp. Để đăng, mở bài, kiểm tra nội dung, chọn xuất bản và xác nhận thời gian đăng trước khi lưu.
+2. Trong form tạo/sửa, nhập nhanh điền nội dung và chuyển trạng thái trên form sang bản nháp. Bài cũ chỉ thay đổi khi bấm lưu. Lưu ở trạng thái nháp sẽ gỡ bài đang công khai.
 
-1. Tại danh sách bài viết trong admin, chọn import nhiều file, chuyên mục, kiểu bố cục, trạng thái và tùy chọn nổi bật. Action xử lý từng file, tạo slug không trùng, tạo bản ghi Post với tác giả đang đăng nhập và published_at hiện tại; xóa file tạm sau khi xử lý.
-2. Trong form tạo/sửa bài, quick_import_file là trường tạm không lưu vào Post; service phân tích, điền title, slug, excerpt, content và thumbnail để admin xem/chỉnh trước khi lưu.
+Hai luồng dùng `DocumentArticleImporter::import(UploadedFile, layoutStyle)` và các lớp trong [app/Services/Documents](app/Services/Documents).
 
-Service `importFromPublicDisk(relativePath, layoutStyle)` trả title, excerpt, content, thumbnail. Hỗ trợ:
-
-- DOCX: đọc OOXML bằng ZipArchive/DOMXPath, xử lý ảnh nhúng, hyperlink, đoạn văn, heading, kiểu chữ/màu, danh sách và bảng. Không phải trình render Word đầy đủ; không đảm bảo khớp pixel mọi định dạng.
-- HTML/HTM: lấy tiêu đề h1/title, body, style; tách một số ảnh base64 thành file thật.
-- Markdown: lấy heading đầu, chuyển qua Str::markdown; service cũng nhận txt.
-- Layout: freeform_full, academic_box, standard; wrapper tdu-imported-article và data-imported-layout dùng cho trang chi tiết.
-- File tạm ở `storage/app/public/imports/temp-posts/`; ảnh trích xuất ở `storage/app/public/posts/imported/`. Ảnh thumbnail thường ở posts/.
-
-**Lưu ý an toàn:** importer HTML bảo toàn body/style và view chi tiết render nội dung HTML thô; không coi upload và nội dung import là đã được sanitize. Chỉ nhập file từ nguồn đáng tin, xem lại giới hạn loại/dung lượng file, XSS, URL, SVG, ZIP và CSS trước khi mở rộng tính năng ra ngoài admin. Không hứa giữ nguyên 100% bố cục khi chưa thử file thực.
+- Tối đa 10 tệp, tổng 50 MB. Giới hạn PHP và Livewire áp dụng trước, mặc định Livewire là 12 MB mỗi tệp. Không tăng giới hạn chung chỉ để nhập bài.
+- DOCX tối đa 20 MB, 1.500 thành phần, tổng giải nén theo metadata tối đa 100 MB, mỗi thành phần tối đa 10 MB. XML được đọc tối đa 2 MB mỗi tệp. Không hỗ trợ tài liệu mã hóa, macro hay ảnh liên kết ngoài trong DOCX.
+- HTML/HTM, Markdown/ TXT dùng UTF-8, tối đa 2 MB. Markdown bỏ HTML thô. Symfony HTML Sanitizer lọc nội dung theo danh sách cho phép. HTML tùy chỉnh mất CSS riêng, DOCX chỉ giữ một số màu, căn lề và kích thước chữ. Kiểm tra bố cục trước khi đăng.
+- Ảnh nhúng JPEG, PNG, WebP tối đa 25 megapixel mỗi ảnh, 50 ảnh và tổng 50 MB. Ảnh đã trích xuất lưu trên disk public tại `posts/imported/` kể cả khi bài chưa xuất bản. Không dùng tài liệu có ảnh mật. Hủy form sau khi nhập nhanh có thể để lại ảnh chưa được liên kết với bài.
+- Tệp nguồn được xử lý trực tiếp trong thư mục tạm Livewire trên disk local theo cấu hình mặc định, xóa khi xử lý xong hoặc gặp lỗi chuyển đổi. Tệp bị hủy trước khi xử lý phụ thuộc cơ chế dọn tệp của Livewire.
+- Giữ ba bố cục `freeform_full`, `academic_box`, `standard` với wrapper `tdu-imported-article` và `data-imported-layout` tại đầu ra importer. Việc lọc áp dụng cho tài liệu nhập mới, không sửa dữ liệu cũ hoặc thay thế kiểm soát HTML khi soạn thủ công.
+- Kiểm thử bằng `php vendor/bin/phpunit --filter=ArticleImportTest`.
 
 ## 7. Khởi tạo và đồng bộ dữ liệu
 
@@ -293,7 +291,7 @@ Nếu không chạy dev server Vite, dùng `npm run build` để tạo asset. N�
 php artisan route:list
 php artisan migrate:status
 php artisan optimize:clear
-php artisan test
+php vendor/bin/phpunit
 npm run build
 ~~~
 
@@ -308,7 +306,9 @@ Không chạy migrate:fresh, db:wipe, seed hoặc sync --force trên database đ
 - Xóa/đổi ngay tài khoản mẫu khi triển khai; hiện seeder có mật khẩu hard-code và in thông tin đăng nhập. Đồng bộ ảnh đang dùng withoutVerifying(); cần bật xác minh TLS và kiểm tra lỗi trước khi dùng production.
 - Kiểm tra bảo mật importer/render raw HTML như mục 6; xem lại validation upload, giới hạn kích thước và dọn file tạm.
 - Sitemap phát sinh các URL chính, Post và StudentProject; chưa bao gồm toàn bộ detail event/research/partner. Kiểm tra SEO URL ảnh ngoài vì một số view xử lý URL tuyệt đối và path tương đối khác nhau.
-- Test Feature hiện chỉ kiểm tra GET /; Unit là test ví dụ. Chưa có test nghiệp vụ import, published scope, contact, quyền admin, slug mapping, sync an toàn hoặc module bị tắt. phpunit.xml chưa bật SQLite :memory:; chọn DB test tách riêng trước khi chạy test có ghi dữ liệu.
+- Chạy `php vendor/bin/phpunit` từ thư mục gốc với PHP có PDO SQLite. Để kiểm tra riêng quyền Admin, dùng `php vendor/bin/phpunit --filter=AdminAccessTest`.
+- `phpunit.xml` ép dùng SQLite `:memory:`. Mỗi Feature test chạy migration trên kết nối mới, không seed. `Tests\TestCase` chỉ dùng file môi trường `.env.testing` nếu có, tạo khóa tạm và dừng nếu có cache cấu hình hoặc kết nối không phù hợp. Chạy trên bản phát triển không có cache cấu hình. Không cần sao chép `.env` thật.
+- Feature test kiểm tra trang công khai, quyền CMS, thời điểm xuất bản, đồ án riêng tư, sitemap, import và thao tác Livewire liên quan. Test bỏ qua Vite và dùng phiên đăng nhập giả lập. Cần kiểm tra trình duyệt và đăng nhập thực tế riêng. Unit hiện là test ví dụ. Chưa có test gửi liên hệ và đồng bộ dữ liệu.
 - Các vấn đề này là ghi nhận khi đọc code, không phải bản vá hoặc kết quả kiểm thử thực tế.
 
 ## 11. Bản đồ đọc nhanh dành cho AI/Codex

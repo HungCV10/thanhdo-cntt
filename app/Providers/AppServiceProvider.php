@@ -21,5 +21,10 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Paginator::defaultView('components.pagination');
+
+        // Livewire nhận tệp trước khi Filament áp dụng disk của từng trường.
+        if ((config('livewire.temporary_file_upload.disk') ?: config('filesystems.default')) === 'public') {
+            config(['livewire.temporary_file_upload.disk' => 'local']);
+        }
     }
 }

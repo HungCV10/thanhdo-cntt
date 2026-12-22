@@ -2,87 +2,116 @@
 
 namespace App\Services;
 
-use DOMDocument;
+use App\Services\Documents\ArticleSanitizer;
+use App\Services\Documents\DocumentValidator;
 use DOMElement;
 use DOMNode;
 use DOMXPath;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use ZipArchive;
+use InvalidArgumentException;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use RuntimeException;
+use Throwable;
 
-/**
- * DocumentArticleImporter
- *
- * Chuyển đổi file bài viết do Giảng viên gửi (.docx, .html, .htm, .md)
- * thành dữ liệu bài viết (title, excerpt, thumbnail, content HTML giữ nguyên bố cục riêng).
- */
 class DocumentArticleImporter
 {
-    /**
-     * Import một file từ đường dẫn tuyệt đối hoặc đường dẫn trên disk 'public'.
-     *
-     * @param  string  $storageRelativePath  Đường dẫn tương đối trên disk 'public'
-     * @param  string  $layoutStyle          'freeform_full' | 'academic_box' | 'standard'
-     * @return array{title: string, excerpt: string, content: string, thumbnail: ?string}
-     */
-    public function importFromPublicDisk(string $storageRelativePath, string $layoutStyle = 'freeform_full'): array
+    private array $images = [];
+
+    private int $imageBytes = 0;
+
+    public function __construct(
+        private readonly DocumentValidator $validator,
+        private readonly ArticleSanitizer $sanitizer,
+    ) {}
+
+    public function import(UploadedFile $file, string $layoutStyle = 'freeform_full'): array
     {
-        $fullPath = Storage::disk('public')->path($storageRelativePath);
-        $ext = strtolower(pathinfo($fullPath, PATHINFO_EXTENSION));
-        $fallbackTitle = pathinfo($fullPath, PATHINFO_FILENAME);
+        $this->images = [];
+        $this->imageBytes = 0;
+        try {
+            $ext = $this->validator->validate($file);
+            $path = $file->getRealPath();
+            $title = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
+            $result = match ($ext) {
+                'docx' => $this->parseDocx($path, $title),
+                'html', 'htm' => $this->parseHtmlFile($path, $title),
+                'md', 'txt' => $this->parseMarkdownFile($path, $title),
+            };
+            $result['content'] = $this->sanitizer->clean($result['content'], $ext === 'docx');
+            $text = html_entity_decode(strip_tags($result['content']), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $text = trim(preg_replace('/[\s\p{Z}\p{Cf}]+/u', ' ', $text));
+            if ($text === '' && ! preg_match('/<img\b[^>]*\bsrc="/i', $result['content'])) {
+                throw new InvalidArgumentException('Tài liệu không có nội dung hợp lệ sau khi chuyển đổi.');
+            }
+            $result['excerpt'] = Str::limit($text, 240);
+            $result['title'] = mb_substr(trim(strip_tags($result['title'])), 0, 255) ?: 'Bài viết';
+            $layouts = [
+                'academic_box' => 'academic',
+                'standard' => 'standard',
+                'freeform_full' => 'freeform',
+            ];
+            if (! isset($layouts[$layoutStyle])) {
+                throw new InvalidArgumentException('Bố cục không hợp lệ.');
+            }
+            $result['content'] = '<div class="tdu-imported-article tdu-layout-'.$layouts[$layoutStyle]
+                .'" data-imported-layout="'.$layoutStyle.'">'.$result['content'].'</div>';
 
-        $result = match ($ext) {
-            'docx' => $this->parseDocx($fullPath, $fallbackTitle),
-            'html', 'htm' => $this->parseHtmlFile($fullPath, $fallbackTitle),
-            'md', 'txt' => $this->parseMarkdownFile($fullPath, $fallbackTitle),
-            default => [
-                'title'     => $fallbackTitle,
-                'excerpt'   => '',
-                'content'   => '<p>' . nl2br(e((string) @file_get_contents($fullPath))) . '</p>',
-                'thumbnail' => null,
-            ],
-        };
-
-        // Bọc nội dung trong wrapper bố cục linh hoạt để frontend nhận diện và giữ nguyên định dạng riêng
-        $wrapperClass = match ($layoutStyle) {
-            'academic_box'  => 'tdu-imported-article tdu-layout-academic',
-            'standard'      => 'tdu-imported-article tdu-layout-standard',
-            default         => 'tdu-imported-article tdu-layout-freeform',
-        };
-
-        $result['content'] = '<div class="' . $wrapperClass . '" data-imported-layout="' . e($layoutStyle) . '">'
-            . $result['content']
-            . '</div>';
-
-        return $result;
+            return $result;
+        } catch (Throwable $error) {
+            $this->discardImages();
+            throw $error;
+        } finally {
+            if ($file instanceof TemporaryUploadedFile) {
+                DocumentValidator::removeTemporaryFile($file);
+            }
+        }
     }
 
-    /**
-     * Phân tích file Microsoft Word (.docx):
-     * - Trích xuất toàn bộ hình ảnh nhúng trong word/media/* sang storage/app/public/posts/imported/
-     * - Giữ nguyên bố cục từng bài: căn lề trái/giữa/phải/đều, màu chữ, tô sáng, khung nền, bảng biểu (tables), danh sách, hình ảnh đúng vị trí.
-     */
-    protected function parseDocx(string $filePath, string $fallbackTitle): array
+    public function discardImages(): void
     {
-        $zip = new ZipArchive();
-        if ($zip->open($filePath) !== true) {
-            return [
-                'title'     => $fallbackTitle,
-                'excerpt'   => '',
-                'content'   => '<p>Không thể mở tệp Word (.docx).</p>',
-                'thumbnail' => null,
-            ];
+        if ($this->images) {
+            Storage::disk('public')->delete($this->images);
+            $this->images = [];
+        }
+    }
+
+    private function saveImage(string $bytes, string $extension): string
+    {
+        $this->imageBytes += strlen($bytes);
+        if (count($this->images) >= 50 || $this->imageBytes > 50 * 1024 * 1024) {
+            throw new InvalidArgumentException('Tối đa 50 ảnh và 50 MB ảnh trong một bài.');
         }
 
-        // 1. Đọc bảng ánh xạ quan hệ (word/_rels/document.xml.rels) để lấy hình ảnh và hyperlink
-        $relsXml = $zip->getFromName('word/_rels/document.xml.rels');
-        $imageMap = []; // rId => relative storage path
-        $linkMap = [];  // rId => external URL
-        $firstThumbnail = null;
+        $info = @getimagesizefromstring($bytes);
+        $allowed = [IMAGETYPE_JPEG => 'jpg', IMAGETYPE_PNG => 'png', IMAGETYPE_WEBP => 'webp'];
+        $detected = $allowed[$info[2] ?? 0] ?? null;
+        if (! $detected || $detected !== ($extension === 'jpeg' ? 'jpg' : $extension)
+            || $info[0] * $info[1] > 25000000 || min($info[0], $info[1]) < 1
+            || (new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes) !== $info['mime']) {
+            throw new InvalidArgumentException('Ảnh không hợp lệ. Dùng JPEG, PNG hoặc WebP tối đa 25 megapixel.');
+        }
 
-        if ($relsXml) {
-            $relsDom = new DOMDocument();
-            @$relsDom->loadXML($relsXml);
+        $path = 'posts/imported/'.date('Ym').'/'.Str::random(32).'.'.$detected;
+        $this->images[] = $path;
+        if (! Storage::disk('public')->put($path, $bytes)) {
+            throw new RuntimeException('Không lưu được ảnh bài viết.');
+        }
+
+        return $path;
+    }
+
+    protected function parseDocx(string $filePath, string $fallbackTitle): array
+    {
+        $zip = $this->validator->openWord($filePath);
+        $dom = $this->validator->readXml($zip, 'word/document.xml');
+        $imageMap = [];
+        $linkMap = [];
+        $firstThumbnail = null;
+        $rels = 'word/_rels/document.xml.rels';
+        if ($zip->locateName($rels) !== false) {
+            $relsDom = $this->validator->readXml($zip, $rels);
             foreach ($relsDom->getElementsByTagName('Relationship') as $rel) {
                 /** @var DOMElement $rel */
                 $rId = $rel->getAttribute('Id');
@@ -90,47 +119,29 @@ class DocumentArticleImporter
                 $target = $rel->getAttribute('Target');
 
                 if (str_contains($type, '/image')) {
-                    $zipMediaPath = 'word/' . ltrim(str_replace('\\', '/', $target), '/');
-                    $imageBinary = $zip->getFromName($zipMediaPath);
-                    if ($imageBinary !== false) {
-                        $imgExt = strtolower(pathinfo($zipMediaPath, PATHINFO_EXTENSION)) ?: 'png';
-                        $savedRelativePath = 'posts/imported/' . date('Ym') . '/' . Str::random(16) . '.' . $imgExt;
-                        Storage::disk('public')->put($savedRelativePath, $imageBinary);
-                        $imageMap[$rId] = $savedRelativePath;
-
-                        if ($firstThumbnail === null) {
-                            $firstThumbnail = $savedRelativePath;
-                        }
+                    if (! preg_match('~^media/[^/\\\\]+\.(png|jpe?g|webp)$~iD', $target)) {
+                        throw new InvalidArgumentException('DOCX chứa ảnh ngoài hoặc định dạng ảnh chưa hỗ trợ.');
                     }
+                    $bytes = $zip->getFromName('word/'.$target, 10 * 1024 * 1024 + 1);
+                    if (! $bytes || strlen($bytes) > 10 * 1024 * 1024) {
+                        throw new InvalidArgumentException('Không đọc được ảnh hoặc ảnh vượt quá 10 MB.');
+                    }
+                    $imageMap[$rId] = $this->saveImage($bytes, strtolower(pathinfo($target, PATHINFO_EXTENSION)));
+                    $firstThumbnail ??= $imageMap[$rId];
                 } elseif (str_contains($type, '/hyperlink')) {
                     $linkMap[$rId] = $target;
                 }
             }
         }
 
-        // 2. Đọc nội dung chính word/document.xml
-        $docXml = $zip->getFromName('word/document.xml');
         $zip->close();
-
-        if (! $docXml) {
-            return [
-                'title'     => $fallbackTitle,
-                'excerpt'   => '',
-                'content'   => '',
-                'thumbnail' => $firstThumbnail,
-            ];
-        }
-
-        $dom = new DOMDocument();
-        @$dom->loadXML($docXml);
         $xpath = new DOMXPath($dom);
         $xpath->registerNamespace('w', 'http://schemas.openxmlformats.org/wordprocessingml/2006/main');
         $xpath->registerNamespace('a', 'http://schemas.openxmlformats.org/drawingml/2006/main');
         $xpath->registerNamespace('r', 'http://schemas.openxmlformats.org/officeDocument/2006/relationships');
 
-        $bodyNodes = $xpath->query('//w:body/*');
+        $bodyNodes = $xpath->query('/w:document/w:body/*');
         $extractedTitle = null;
-        $extractedExcerpt = null;
         $htmlBlocks = [];
 
         if ($bodyNodes) {
@@ -152,11 +163,6 @@ class DocumentArticleImporter
                         }
                     }
 
-                    // Tự động lấy đoạn văn đầu tiên đủ dài làm Tóm tắt (Excerpt)
-                    if ($extractedExcerpt === null && mb_strlen($parsedPara['text']) >= 40) {
-                        $extractedExcerpt = Str::limit($parsedPara['text'], 260);
-                    }
-
                     $htmlBlocks[] = $parsedPara['html'];
                 } elseif ($node->nodeName === 'w:tbl') {
                     $htmlBlocks[] = $this->parseDocxTable($node, $xpath, $imageMap, $linkMap);
@@ -165,31 +171,28 @@ class DocumentArticleImporter
         }
 
         return [
-            'title'     => $extractedTitle ?: $fallbackTitle,
-            'excerpt'   => $extractedExcerpt ?: '',
-            'content'   => implode("\n", $htmlBlocks),
+            'title' => $extractedTitle ?: $fallbackTitle,
+            'content' => implode("\n", $htmlBlocks),
             'thumbnail' => $firstThumbnail,
         ];
     }
 
     /**
-     * Phân tích một đoạn văn <w:p> trong Word kèm đầy đủ định dạng căn lề, màu nền, tiêu đề, danh sách, ảnh.
-     *
      * @return array{html: string, text: string, hasMedia: bool}
      */
     protected function parseDocxParagraph(DOMNode $pNode, DOMXPath $xpath, array $imageMap, array $linkMap): array
     {
         $styleVal = $xpath->evaluate('string(w:pPr/w:pStyle/@w:val)', $pNode);
         $alignVal = $xpath->evaluate('string(w:pPr/w:jc/@w:val)', $pNode);
-        $bgFill   = $xpath->evaluate('string(w:pPr/w:shd/@w:fill)', $pNode);
-        $isList   = $xpath->query('w:pPr/w:numPr', $pNode)->length > 0;
+        $bgFill = $xpath->evaluate('string(w:pPr/w:shd/@w:fill)', $pNode);
+        $isList = $xpath->query('w:pPr/w:numPr', $pNode)->length > 0;
 
         $inlineStyles = [];
         if (in_array($alignVal, ['center', 'right', 'both', 'justify'], true)) {
-            $inlineStyles[] = 'text-align:' . ($alignVal === 'both' ? 'justify' : $alignVal);
+            $inlineStyles[] = 'text-align:'.($alignVal === 'both' ? 'justify' : $alignVal);
         }
-        if ($bgFill && strtolower($bgFill) !== 'auto' && strtolower($bgFill) !== 'ffffff') {
-            $inlineStyles[] = 'background-color:#' . ltrim($bgFill, '#') . ';padding:1rem 1.25rem;border-radius:0.5rem;margin:1rem 0';
+        if (preg_match('/^[a-f0-9]{6}$/iD', $bgFill) && strtolower($bgFill) !== 'ffffff') {
+            $inlineStyles[] = 'background-color:#'.ltrim($bgFill, '#').';padding:1rem 1.25rem;border-radius:0.5rem;margin:1rem 0';
         }
 
         $innerHtml = '';
@@ -215,12 +218,12 @@ class DocumentArticleImporter
                         $plainText .= $run['text'];
                     }
                 }
-                $innerHtml .= '<a href="' . e($href) . '" target="_blank" rel="noopener" class="text-[#003876] underline font-semibold">' . $linkInner . '</a>';
+                $innerHtml .= '<a href="'.e($href).'" target="_blank" rel="noopener" class="text-[#003876] underline font-semibold">'.$linkInner.'</a>';
             }
         }
 
         $plainText = trim(preg_replace('/\s+/u', ' ', $plainText));
-        $styleAttr = $inlineStyles ? ' style="' . implode(';', $inlineStyles) . '"' : '';
+        $styleAttr = $inlineStyles ? ' style="'.implode(';', $inlineStyles).'"' : '';
 
         // Nhận diện cấp tiêu đề từ Word Style
         $tag = 'p';
@@ -236,14 +239,14 @@ class DocumentArticleImporter
         }
 
         if ($isList) {
-            $html = '<div class="tdu-docx-list-item"' . $styleAttr . '>• ' . $innerHtml . '</div>';
+            $html = '<div class="tdu-docx-list-item"'.$styleAttr.'>• '.$innerHtml.'</div>';
         } else {
             $html = "<{$tag}{$styleAttr}>{$innerHtml}</{$tag}>";
         }
 
         return [
-            'html'     => $html,
-            'text'     => $plainText,
+            'html' => $html,
+            'text' => $plainText,
             'hasMedia' => $hasMedia,
         ];
     }
@@ -255,10 +258,10 @@ class DocumentArticleImporter
      */
     protected function parseDocxRun(DOMNode $rNode, DOMXPath $xpath, array $imageMap): array
     {
-        $isBold      = $xpath->query('w:rPr/w:b[not(@w:val="0") and not(@w:val="false")]', $rNode)->length > 0;
-        $isItalic    = $xpath->query('w:rPr/w:i[not(@w:val="0") and not(@w:val="false")]', $rNode)->length > 0;
+        $isBold = $xpath->query('w:rPr/w:b[not(@w:val="0") and not(@w:val="false")]', $rNode)->length > 0;
+        $isItalic = $xpath->query('w:rPr/w:i[not(@w:val="0") and not(@w:val="false")]', $rNode)->length > 0;
         $isUnderline = $xpath->query('w:rPr/w:u[not(@w:val="none")]', $rNode)->length > 0;
-        $color       = $xpath->evaluate('string(w:rPr/w:color/@w:val)', $rNode);
+        $color = $xpath->evaluate('string(w:rPr/w:color/@w:val)', $rNode);
         $fontSizeHalfPt = (int) $xpath->evaluate('string(w:rPr/w:sz/@w:val)', $rNode);
 
         $textParts = [];
@@ -281,37 +284,37 @@ class DocumentArticleImporter
             /** @var DOMElement $blip */
             $embedId = $blip->getAttribute('r:embed');
             if ($embedId && isset($imageMap[$embedId])) {
-                $imgUrl = asset('storage/' . $imageMap[$embedId]);
-                $html .= '<figure class="my-5 text-center"><img src="' . e($imgUrl) . '" alt="Hình ảnh bài viết" class="mx-auto rounded-lg shadow-sm max-w-full h-auto border border-slate-200" loading="lazy"></figure>';
+                $imgUrl = asset('storage/'.$imageMap[$embedId]);
+                $html .= '<figure class="my-5 text-center"><img src="'.e($imgUrl).'" alt="Hình ảnh bài viết" class="mx-auto rounded-lg shadow-sm max-w-full h-auto border border-slate-200" loading="lazy"></figure>';
                 $hasMedia = true;
             }
         }
 
         if ($html !== '' && ! $hasMedia) {
             $spanStyles = [];
-            if ($color && strtolower($color) !== 'auto' && strtolower($color) !== '000000') {
-                $spanStyles[] = 'color:#' . ltrim($color, '#');
+            if (preg_match('/^[a-f0-9]{6}$/iD', $color) && $color !== '000000') {
+                $spanStyles[] = 'color:#'.ltrim($color, '#');
             }
             if ($fontSizeHalfPt >= 32) {
-                $spanStyles[] = 'font-size:' . round($fontSizeHalfPt / 2) . 'pt;line-height:1.35';
+                $spanStyles[] = 'font-size:'.round($fontSizeHalfPt / 2).'pt;line-height:1.35';
             }
             if ($spanStyles) {
-                $html = '<span style="' . implode(';', $spanStyles) . '">' . $html . '</span>';
+                $html = '<span style="'.implode(';', $spanStyles).'">'.$html.'</span>';
             }
             if ($isUnderline) {
-                $html = '<u>' . $html . '</u>';
+                $html = '<u>'.$html.'</u>';
             }
             if ($isItalic) {
-                $html = '<em>' . $html . '</em>';
+                $html = '<em>'.$html.'</em>';
             }
             if ($isBold) {
-                $html = '<strong>' . $html . '</strong>';
+                $html = '<strong>'.$html.'</strong>';
             }
         }
 
         return [
-            'html'     => $html,
-            'text'     => $rawText,
+            'html' => $html,
+            'text' => $rawText,
             'hasMedia' => $hasMedia,
         ];
     }
@@ -328,7 +331,7 @@ class DocumentArticleImporter
             $cellsHtml = [];
             foreach ($xpath->query('w:tc', $trNode) as $tcNode) {
                 $colSpan = (int) $xpath->evaluate('string(w:tcPr/w:gridSpan/@w:val)', $tcNode);
-                $bgFill  = $xpath->evaluate('string(w:tcPr/w:shd/@w:fill)', $tcNode);
+                $bgFill = $xpath->evaluate('string(w:tcPr/w:shd/@w:fill)', $tcNode);
 
                 $cellInner = [];
                 foreach ($xpath->query('w:p', $tcNode) as $pNode) {
@@ -338,64 +341,46 @@ class DocumentArticleImporter
 
                 $attrs = '';
                 if ($colSpan > 1) {
-                    $attrs .= ' colspan="' . $colSpan . '"';
+                    $attrs .= ' colspan="'.$colSpan.'"';
                 }
                 $cellStyles = ['padding:0.65rem 0.85rem', 'border:1px solid #cbd5e1', 'vertical-align:top'];
-                if ($bgFill && strtolower($bgFill) !== 'auto' && strtolower($bgFill) !== 'ffffff') {
-                    $cellStyles[] = 'background-color:#' . ltrim($bgFill, '#');
+                if (preg_match('/^[a-f0-9]{6}$/iD', $bgFill) && strtolower($bgFill) !== 'ffffff') {
+                    $cellStyles[] = 'background-color:#'.ltrim($bgFill, '#');
                 } elseif ($rowIndex === 0) {
                     $cellStyles[] = 'background-color:#f1f5f9;font-weight:700;color:#003876';
                 }
-                $attrs .= ' style="' . implode(';', $cellStyles) . '"';
+                $attrs .= ' style="'.implode(';', $cellStyles).'"';
 
                 $tag = $rowIndex === 0 ? 'th' : 'td';
-                $cellsHtml[] = "<{$tag}{$attrs}>" . implode('', $cellInner) . "</{$tag}>";
+                $cellsHtml[] = "<{$tag}{$attrs}>".implode('', $cellInner)."</{$tag}>";
             }
-            $rowsHtml[] = '<tr>' . implode('', $cellsHtml) . '</tr>';
+            $rowsHtml[] = '<tr>'.implode('', $cellsHtml).'</tr>';
             $rowIndex++;
         }
 
         return '<div class="overflow-x-auto my-6"><table style="width:100%;border-collapse:collapse;border:1px solid #cbd5e1;"><tbody>'
-            . implode('', $rowsHtml)
-            . '</tbody></table></div>';
+            .implode('', $rowsHtml)
+            .'</tbody></table></div>';
     }
 
-    /**
-     * Phân tích file HTML (.html / .htm) do Giảng viên xuất từ Word/Google Docs/Canva hoặc tự thiết kế.
-     * Giữ nguyên toàn bộ bố cục riêng (CSS, chia cột, hộp màu, bảng biểu) và tự động tách ảnh base64 ra file.
-     */
     protected function parseHtmlFile(string $filePath, string $fallbackTitle): array
     {
-        $rawHtml = (string) @file_get_contents($filePath);
-        if (trim($rawHtml) === '') {
-            return [
-                'title'     => $fallbackTitle,
-                'excerpt'   => '',
-                'content'   => '',
-                'thumbnail' => null,
-            ];
-        }
-
+        $rawHtml = file_get_contents($filePath);
         $firstThumbnail = null;
-
-        // Chuyển đổi ảnh data:image/...;base64 thành file thực trong storage/app/public/posts/imported
         $rawHtml = preg_replace_callback(
-            '/src=["\']data:image\/(png|jpe?g|gif|webp|svg\+xml);base64,([^"\']+)["\']/i',
+            '~\bsrc=["\x27]data:image/([^;,]+);base64,([^"\x27]+)["\x27]~i',
             function (array $matches) use (&$firstThumbnail) {
-                $ext = $matches[1] === 'svg+xml' ? 'svg' : ($matches[1] === 'jpeg' ? 'jpg' : $matches[1]);
-                $binary = base64_decode($matches[2]);
-                if ($binary === false) {
-                    return $matches[0];
+                $binary = base64_decode($matches[2], true);
+                if (! $binary) {
+                    throw new InvalidArgumentException('Không đọc được ảnh nhúng trong HTML.');
                 }
-                $savedPath = 'posts/imported/' . date('Ym') . '/' . Str::random(16) . '.' . $ext;
-                Storage::disk('public')->put($savedPath, $binary);
-                if ($firstThumbnail === null) {
-                    $firstThumbnail = $savedPath;
-                }
-                return 'src="' . asset('storage/' . $savedPath) . '"';
+                $path = $this->saveImage($binary, strtolower($matches[1]));
+                $firstThumbnail ??= $path;
+
+                return 'src="'.e(asset('storage/'.$path)).'"';
             },
             $rawHtml
-        ) ?? $rawHtml;
+        ) ?? '';
 
         $title = $fallbackTitle;
         if (preg_match('/<h1[^>]*>(.*?)<\/h1>/is', $rawHtml, $h1Match)) {
@@ -412,32 +397,13 @@ class DocumentArticleImporter
             }
         }
 
-        // Lấy các khối <style> (nếu có) và phần <body> để giữ nguyên bố cục thiết kế riêng
-        $styles = '';
-        if (preg_match_all('/<style[^>]*>.*?<\/style>/is', $rawHtml, $styleMatches)) {
-            $styles = implode("\n", $styleMatches[0]);
-        }
-
-        if (preg_match('/<body[^>]*>(.*?)<\/body>/is', $rawHtml, $bodyMatch)) {
-            $bodyHtml = $bodyMatch[1];
-        } else {
-            $bodyHtml = $rawHtml;
-        }
-
-        $plainExcerpt = trim(preg_replace('/\s+/u', ' ', strip_tags($bodyHtml)));
-        $excerpt = Str::limit(html_entity_decode($plainExcerpt, ENT_QUOTES | ENT_HTML5, 'UTF-8'), 240);
-
         return [
-            'title'     => $title,
-            'excerpt'   => $excerpt,
-            'content'   => $styles . "\n" . $bodyHtml,
+            'title' => $title,
+            'content' => $rawHtml,
             'thumbnail' => $firstThumbnail,
         ];
     }
 
-    /**
-     * Phân tích file Markdown (.md / .txt), hỗ trợ cả HTML nhúng trong Markdown.
-     */
     protected function parseMarkdownFile(string $filePath, string $fallbackTitle): array
     {
         $rawMd = (string) @file_get_contents($filePath);
@@ -449,16 +415,14 @@ class DocumentArticleImporter
         }
 
         $html = Str::markdown($rawMd, [
-            'html_input' => 'allow',
+            'html_input' => 'strip',
+            'max_nesting_level' => 30,
             'allow_unsafe_links' => false,
         ]);
 
-        $plainExcerpt = trim(preg_replace('/\s+/u', ' ', strip_tags($html)));
-
         return [
-            'title'     => $title,
-            'excerpt'   => Str::limit($plainExcerpt, 240),
-            'content'   => $html,
+            'title' => $title,
+            'content' => $html,
             'thumbnail' => null,
         ];
     }

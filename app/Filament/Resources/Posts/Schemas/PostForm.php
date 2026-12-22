@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Posts\Schemas;
 
 use App\Services\DocumentArticleImporter;
+use App\Services\Documents\DocumentValidator;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\RichEditor;
@@ -13,8 +14,10 @@ use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Throwable;
 
 class PostForm
 {
@@ -24,55 +27,56 @@ class PostForm
             ->columns(3)
             ->components([
                 Section::make('⚡ Nạp tự động từ File Giảng viên gửi (.docx, .html, .md)')
-                    ->description('Chỉ cần kéo thả file Word (.docx), HTML hoặc Markdown của giảng viên vào ô dưới đây: hệ thống sẽ tự động điền Tiêu đề, Tóm tắt, tách Hình ảnh và giữ nguyên toàn bộ Bố cục riêng của bài viết.')
+                    ->description('Nội dung được lọc và điền vào biểu mẫu. Kiểm tra bố cục và trạng thái trước khi lưu.')
                     ->columnSpanFull()
                     ->schema([
                         FileUpload::make('quick_import_file')
                             ->label('Tải lên file bài viết (.docx / .html / .md) để tự động bóc tách nội dung')
-                            ->disk('public')
-                            ->directory('imports/temp-posts')
+                            ->disk('local')
+                            ->storeFiles(false)
+                            ->maxSize(DocumentValidator::MAX_KB)
                             ->dehydrated(false)
                             ->live()
-                            ->afterStateUpdated(function ($state, callable $set) {
-                                if (! $state) {
+                            ->afterStateUpdated(function ($state, callable $set, string $operation): void {
+                                $file = is_array($state) ? reset($state) : $state;
+                                if (! $file instanceof TemporaryUploadedFile) {
                                     return;
                                 }
 
-                                // Livewire temporary file hoặc relative path trên disk public
-                                $importer = app(DocumentArticleImporter::class);
+                                try {
+                                    $parsed = app(DocumentArticleImporter::class)->import($file);
+                                } catch (Throwable $error) {
+                                    if (! $error instanceof InvalidArgumentException) {
+                                        report($error);
+                                    }
+                                    Notification::make()->danger()->title('Không thể nhập tài liệu')
+                                        ->body($error instanceof InvalidArgumentException ? $error->getMessage() : 'Vui lòng kiểm tra tệp và thử lại.')
+                                        ->send();
 
-                                if (is_object($state) && method_exists($state, 'store')) {
-                                    $relativePath = $state->store('imports/temp-posts', 'public');
-                                } else {
-                                    $relativePath = is_array($state) ? reset($state) : (string) $state;
-                                }
-
-                                if (! $relativePath || ! Storage::disk('public')->exists($relativePath)) {
                                     return;
+                                } finally {
+                                    $set('quick_import_file', []);
                                 }
-
-                                $parsed = $importer->importFromPublicDisk($relativePath, 'freeform_full');
 
                                 $set('title', $parsed['title']);
-                                $set('slug', Str::slug($parsed['title']) . '-' . Str::lower(Str::random(4)));
+                                if ($operation === 'create') {
+                                    $set('slug', Str::slug($parsed['title']).'-'.Str::lower(Str::random(4)));
+                                }
+                                $set('status', 'draft');
                                 $set('excerpt', $parsed['excerpt']);
                                 $set('content', $parsed['content']);
                                 if ($parsed['thumbnail']) {
                                     $set('thumbnail', [$parsed['thumbnail']]);
                                 }
 
-                                Storage::disk('public')->delete($relativePath);
-
-                                Notification::make()
-                                    ->title('Đã tự động bóc tách nội dung & bố cục từ file!')
-                                    ->body('Tiêu đề, tóm tắt, hình ảnh và bố cục gốc đã được nạp vào bài viết.')
-                                    ->success()
+                                Notification::make()->success()->title('Đã nhập nội dung vào biểu mẫu')
+                                    ->body('Trạng thái đã chuyển sang bản nháp. Lưu bản nháp của bài đang đăng sẽ gỡ bài khỏi website.')
                                     ->send();
                             }),
                     ]),
 
                 Section::make('Nội dung Bài viết & Tin tức')
-                    ->description('Nội dung được nạp từ file hoặc soạn thảo trực tiếp (hỗ trợ cả mã HTML bố cục tự do)')
+                    ->description('Nội dung được nạp từ file hoặc soạn thảo trực tiếp (kiểm tra bố cục trước khi đăng)')
                     ->columnSpan(2)
                     ->columns(2)
                     ->schema([
@@ -97,7 +101,7 @@ class PostForm
                             ->rows(3)
                             ->columnSpanFull(),
                         RichEditor::make('content')
-                            ->label('Nội dung chi tiết (Giữ nguyên bố cục từ file Import)')
+                            ->label('Nội dung chi tiết')
                             ->required()
                             ->columnSpanFull(),
                     ]),
@@ -123,11 +127,17 @@ class PostForm
                                 'published' => 'Đã xuất bản (Hiển thị công khai)',
                                 'draft' => 'Bản nháp (Chờ duyệt)',
                             ])
-                            ->default('published')
+                            ->default('draft')
+                            ->live()
+                            ->afterStateUpdated(function ($state, callable $get, callable $set): void {
+                                if ($state === 'published' && blank($get('published_at'))) {
+                                    $set('published_at', now()->format('Y-m-d H:i:s'));
+                                }
+                            })
                             ->required(),
                         DateTimePicker::make('published_at')
                             ->label('Thời điểm đăng bài')
-                            ->default(now()),
+                            ->requiredIf('status', 'published'),
                         Select::make('user_id')
                             ->label('Người biên tập')
                             ->relationship('author', 'name')
