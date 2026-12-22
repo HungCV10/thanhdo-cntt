@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Services\Documents\ArticleSanitizer;
 use App\Services\Documents\DocumentValidator;
 use App\Services\Documents\DocxParser;
+use App\Services\Documents\ImportFingerprints;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -31,6 +32,10 @@ class DocumentArticleImporter
         try {
             $ext = $this->validator->validate($file);
             $path = $file->getRealPath();
+            $sourceHash = hash_file('sha256', $path);
+            if ($sourceHash === false) {
+                throw new RuntimeException('Không đọc được dấu vân tay tài liệu.');
+            }
             $title = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
             $result = match ($ext) {
                 'docx' => $this->parseDocx($path, $title),
@@ -48,6 +53,8 @@ class DocumentArticleImporter
             $result['seo_title'] = Str::limit($result['title'], 60);
             $result['seo_description'] = Str::limit($result['excerpt'], 160);
             $result['warnings'] ??= [];
+            $result['import_source_hash'] = $sourceHash;
+            $result['import_content_hash'] = ImportFingerprints::content($result['title'], $result['content']);
             $layouts = [
                 'academic_box' => 'academic',
                 'standard' => 'standard',

@@ -2,9 +2,11 @@
 
 namespace App\Filament\Resources\Posts\Schemas;
 
+use App\Models\Post;
 use App\Services\DocumentArticleImporter;
 use App\Services\Documents\DocumentValidator;
 use App\Services\Documents\ImportDraft;
+use App\Services\Documents\ImportFingerprints;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\RichEditor;
@@ -37,15 +39,25 @@ class PostForm
                             ->maxSize(DocumentValidator::MAX_KB)
                             ->dehydrated(false)
                             ->live()
-                            ->afterStateUpdated(function ($state, callable $set, string $operation): void {
+                            ->afterStateUpdated(function ($state, callable $set, string $operation, ?Post $record): void {
                                 $file = is_array($state) ? reset($state) : $state;
                                 if (! $file instanceof TemporaryUploadedFile) {
                                     return;
                                 }
 
+                                $importer = app(DocumentArticleImporter::class);
                                 try {
-                                    $parsed = app(DocumentArticleImporter::class)->import($file);
+                                    $parsed = $importer->import($file);
+                                    if (ImportFingerprints::findDuplicate($parsed, $record?->getKey())) {
+                                        $importer->discardImages();
+                                        Notification::make()->warning()->persistent()->title('Tài liệu trùng với bài đã có')
+                                            ->body('Hãy tìm bài hiện tại trong danh sách để kiểm tra hoặc cập nhật.')
+                                            ->send();
+
+                                        return;
+                                    }
                                 } catch (Throwable $error) {
+                                    $importer->discardImages();
                                     if (! $error instanceof InvalidArgumentException) {
                                         report($error);
                                     }

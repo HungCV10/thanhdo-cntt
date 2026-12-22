@@ -2,6 +2,9 @@
 
 namespace App\Filament\Resources\Posts\Tables;
 
+use App\Filament\Resources\Posts\PostResource;
+use App\Models\Post;
+use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -63,6 +66,9 @@ class PostsTable
                     ]),
             ])
             ->recordActions([
+                Action::make('review')->label('Kiểm tra bài')
+                    ->icon('heroicon-o-eye')
+                    ->url(fn (Post $record) => PostResource::getUrl('review', ['record' => $record])),
                 EditAction::make(),
                 DeleteAction::make(),
             ])

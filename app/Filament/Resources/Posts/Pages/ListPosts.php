@@ -4,7 +4,9 @@ namespace App\Filament\Resources\Posts\Pages;
 
 use App\Filament\Resources\Posts\PostResource;
 use App\Models\Category;
+use App\Models\Post;
 use App\Services\Documents\DocumentValidator;
+use App\Services\Documents\DuplicateImport;
 use App\Services\Documents\ImportDraft;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
@@ -26,17 +28,18 @@ class ListPosts extends ListRecords
     {
         return [
             Action::make('importLecturerArticles')
-                ->label('📥 Import bài từ Giảng viên (.docx / .html / .md)')
+                ->label('Import bài từ Giảng viên')
+                ->icon('heroicon-o-arrow-up-tray')
                 ->color('warning')
-                ->modalHeading('Import Bài viết từ File Giảng viên gửi')
+                ->modalHeading('Chọn tài liệu để kiểm tra')
                 ->modalDescription(new HtmlString(
                     'Tải lên 1 hoặc nhiều file bài viết do Giảng viên biên soạn (<strong>Word .docx, .html, .md</strong>). '
-                    .'Hệ thống lọc nội dung và tạo bản nháp. Hãy kiểm tra bố cục trước khi xuất bản.<br>'
+                    .'Hệ thống tạo bản nháp và mở trang kiểm tra desktop/mobile. Tại đó có thể đổi chuyên mục, chọn ảnh đại diện và xác nhận đăng.<br>'
                     .'<span style="font-size:12px;color:#003876;">💡 File mẫu thử nghiệm có sẵn: '
                     .'<a href="/samples/bai-viet-giang-vien-khdl.docx" download style="text-decoration:underline;font-weight:700;">Tải file Word (.docx) mẫu</a> • '
                     .'<a href="/samples/bai-viet-bo-cuc-tu-do-httt.html" download style="text-decoration:underline;font-weight:700;">Tải file Bố cục đa cột (.html) mẫu</a></span>'
                 ))
-                ->modalSubmitActionLabel('Tạo bản nháp')
+                ->modalSubmitActionLabel('Đọc tài liệu & kiểm tra')
                 ->modalWidth('2xl')
                 ->form([
                     FileUpload::make('document_files')
@@ -51,7 +54,8 @@ class ListPosts extends ListRecords
                         ->helperText('Tối đa 10 tệp, tổng 50 MB. DOCX tối đa 20 MB, văn bản tối đa 2 MB. Máy chủ có thể giới hạn thấp hơn.'),
 
                     Select::make('category_id')
-                        ->label('Chuyên mục đăng tải')
+                        ->label('Chuyên mục dự kiến')
+                        ->helperText('Có thể đổi chuyên mục của từng bài sau khi xem trước.')
                         ->options(fn () => Category::query()->pluck('name', 'id')->toArray())
                         ->exists('categories', 'id')
                         ->searchable()
@@ -75,6 +79,8 @@ class ListPosts extends ListRecords
                     $files = array_values($data['document_files']);
                     $created = 0;
                     $errors = [];
+                    $entries = [];
+                    $firstDraft = null;
                     $total = 0;
                     foreach ($files as $file) {
                         if ($file instanceof TemporaryUploadedFile) {
@@ -84,28 +90,48 @@ class ListPosts extends ListRecords
                     }
 
                     foreach ($files as $index => $file) {
+                        $entry = [
+                            'filename' => 'Tệp '.($index + 1),
+                            'status' => 'error',
+                            'messages' => [],
+                            'post_id' => null,
+                        ];
                         try {
                             if (! $file instanceof TemporaryUploadedFile) {
                                 throw new InvalidArgumentException('Vui lòng tải lại tệp.');
                             }
+                            $entry['filename'] = $file->getClientOriginalName();
                             if ($total > DocumentValidator::MAX_BATCH_BYTES) {
                                 DocumentValidator::removeTemporaryFile($file);
                                 throw new InvalidArgumentException('Tổng dung lượng vượt 50 MB.');
                             }
                             $warnings = [];
-                            $drafts->create($file, auth()->id(), $data['category_id'], $data['layout_style'], $data['is_featured'] ?? false, $warnings);
+                            $draft = $drafts->create($file, auth()->id(), $data['category_id'], $data['layout_style'], $data['is_featured'] ?? false, $warnings);
+                            $firstDraft ??= $draft;
+                            $entry['status'] = 'created';
+                            $entry['post_id'] = $draft->id;
+                            $entry['messages'] = $warnings;
                             $created++;
                             foreach ($warnings as $warning) {
                                 $errors[] = 'Tệp '.($index + 1).': '.$warning;
                             }
+                        } catch (DuplicateImport $error) {
+                            $entry['status'] = 'duplicate';
+                            $entry['post_id'] = $error->post->id;
+                            $entry['messages'][] = $error->getMessage();
+                            $errors[] = 'Tệp '.($index + 1).': '.$error->getMessage();
                         } catch (InvalidArgumentException $error) {
+                            $entry['messages'][] = $error->getMessage();
                             $errors[] = 'Tệp '.($index + 1).': '.$error->getMessage();
                         } catch (Throwable $error) {
                             report($error);
+                            $entry['messages'][] = 'Không thể tạo bản nháp.';
                             $errors[] = 'Tệp '.($index + 1).': Không thể tạo bản nháp.';
                         }
+                        $entries[] = $entry;
                     }
 
+                    session(['post_import_review' => ['user_id' => auth()->id(), 'entries' => $entries]]);
                     $message = Notification::make()->title("Đã tạo {$created} bản nháp");
                     if ($errors) {
                         $message->warning()->persistent()->body(implode(' ', $errors));
@@ -113,6 +139,14 @@ class ListPosts extends ListRecords
                         $message->success()->body('Hãy kiểm tra nội dung trước khi xuất bản.');
                     }
                     $message->send();
+                    $review = $firstDraft;
+                    if (! $review) {
+                        $duplicateId = collect($entries)->firstWhere('status', 'duplicate')['post_id'] ?? null;
+                        $review = $duplicateId ? Post::find($duplicateId) : null;
+                    }
+                    if ($review) {
+                        $this->redirect(PostResource::getUrl('review', ['record' => $review]));
+                    }
                 }),
 
             CreateAction::make()

@@ -169,8 +169,9 @@ Các model còn quan hệ Post::images(), Lecturer::projects(), PostImage::post(
 
 **File cần đọc:** [DocumentArticleImporter.php](app/Services/DocumentArticleImporter.php), [ListPosts.php](app/Filament/Resources/Posts/Pages/ListPosts.php), [PostForm.php](app/Filament/Resources/Posts/Schemas/PostForm.php), [show.blade.php](resources/views/pages/posts/show.blade.php).
 
-1. Trong danh sách bài viết, chọn tài liệu, chuyên mục và bố cục. Action tạo từng bản nháp với tác giả đang đăng nhập và `published_at` trống. Lỗi chuyển đổi được báo theo thứ tự tệp. Để đăng, mở bài, kiểm tra nội dung, chọn xuất bản và xác nhận thời gian đăng trước khi lưu.
-2. Trong form tạo/sửa, nhập nhanh điền nội dung và chuyển trạng thái trên form sang bản nháp. Bài cũ chỉ thay đổi khi bấm lưu. Lưu ở trạng thái nháp sẽ gỡ bài đang công khai.
+1. Trong danh sách bài viết, chọn **Import bài từ Giảng viên**, tải tài liệu, chọn chuyên mục dự kiến và bố cục. Hệ thống tạo từng bản nháp với tác giả đang đăng nhập và `published_at` trống rồi mở trang kiểm tra bài đầu tiên. Kết quả từng tệp (bản nháp, lỗi, trùng tài liệu và cảnh báo) được lưu trong phiên quản trị hiện tại để chuyển nhanh giữa các bài. Các bản nháp vẫn truy cập được từ danh sách sau khi hết phiên.
+2. Trang **Kiểm tra bài** trong CMS có mô phỏng desktop 1024px và mobile 390px bằng iframe sandbox, không tăng lượt xem hoặc đưa bài vào website công khai. Admin có thể sửa tiêu đề, tóm tắt, chuyên mục cuối cùng, chọn ảnh có sẵn trong bài và điều chỉnh SEO; dùng **Chỉnh sửa nội dung** nếu cần sửa văn bản hoặc tải ảnh khác, sau đó lưu và mở lại preview. Nút **Lưu bản nháp** giữ bài chưa công khai. Nút **Xuất bản / Hẹn giờ** yêu cầu xác nhận và dùng thời điểm hiện tại hoặc thời điểm đã chọn. Nếu nội dung đã thay đổi từ khi mở trang duyệt, hệ thống yêu cầu tải lại trước khi đăng.
+3. Trong form tạo/sửa, nhập nhanh điền nội dung và chuyển trạng thái trên form sang bản nháp. Bài cũ chỉ thay đổi khi bấm lưu. Lưu ở trạng thái nháp sẽ gỡ bài đang công khai. Nút xem trước trên trang chỉnh sửa đọc bài đã lưu.
 
 Hai luồng dùng `DocumentArticleImporter::import(UploadedFile, layoutStyle)` và các lớp trong [app/Services/Documents](app/Services/Documents).
 
@@ -178,12 +179,13 @@ Hai luồng dùng `DocumentArticleImporter::import(UploadedFile, layoutStyle)` v
 - DOCX tối đa 20 MB, 1.500 thành phần, tổng giải nén theo metadata tối đa 100 MB, mỗi thành phần tối đa 10 MB. XML được đọc tối đa 2 MB mỗi tệp. Không hỗ trợ tài liệu mã hóa, macro hay ảnh liên kết ngoài trong DOCX.
 - [DocxParser.php](app/Services/Documents/DocxParser.php) đọc OOXML bằng PHP ZipArchive và DOMXPath, không cần cài Word hoặc LibreOffice trên máy chủ. Ưu tiên style Title, Heading 1 đầu bài hoặc dòng tiêu đề ngắn. Nếu không nhận diện được, dùng tên file và cảnh báo. Đọc styles.xml, numbering.xml, thứ tự văn bản/ảnh, danh sách bullet và đánh số nhiều cấp, caption ảnh, bảng gộp hàng/cột và bảng lồng nhau. Cùng một ảnh được trích xuất một lần theo quan hệ trong tài liệu; ưu tiên ảnh trong thân bài từ 300×160 pixel trở lên làm thumbnail.
 - Import tự đề xuất mô tả từ đoạn văn, tiêu đề và mô tả SEO; hai luồng dùng chung cách sinh slug không trùng với bài đã có. Khi sửa bài, đổi tiêu đề hoặc nhập Word mới vẫn giữ slug hiện tại.
+- Migration 2026_12_22_000001 bổ sung hai cột nullable, unique cho SHA-256 của tệp gốc và nội dung chuyển đổi (có tính đến ảnh). Chạy migration mới sau khi xác nhận môi trường và sao lưu. Import hàng loạt bỏ qua tài liệu trùng, mở liên kết bài hiện có và giữ nguyên nội dung đã lưu. Với bài cũ hoặc bài nhập nhanh chưa có dấu vân tay, kiểm tra bổ sung theo tiêu đề và nội dung đã chuyển đổi. Nhận diện này không đồng nghĩa so sánh ngữ nghĩa mọi bản Word khác nhau.
 - Nội dung chuyển đổi dùng HTML responsive đã lọc, có cảnh báo cho kiểu đánh số chưa hỗ trợ và một số đối tượng Word phức tạp. Không bảo đảm bố cục in, SmartArt, textbox, biểu đồ, công thức hoặc chú thích cuối trang. Kiểm tra nội dung trong CMS trước khi xuất bản. Bộ kiểm thử dùng DOCX mẫu OOXML tự tạo, chưa thay cho kiểm thử tài liệu Word thực tế.
 - HTML/HTM, Markdown/ TXT dùng UTF-8, tối đa 2 MB. Markdown bỏ HTML thô. Symfony HTML Sanitizer lọc nội dung theo danh sách cho phép. HTML tùy chỉnh mất CSS riêng, DOCX chỉ giữ một số màu, căn lề và kích thước chữ. Kiểm tra bố cục trước khi đăng.
 - Ảnh nhúng JPEG, PNG, WebP tối đa 25 megapixel mỗi ảnh, 50 ảnh và tổng 50 MB. Ảnh đã trích xuất lưu trên disk public tại `posts/imported/` kể cả khi bài chưa xuất bản. Không dùng tài liệu có ảnh mật. Hủy form sau khi nhập nhanh có thể để lại ảnh chưa được liên kết với bài.
 - Tệp nguồn được xử lý trực tiếp trong thư mục tạm Livewire trên disk local theo cấu hình mặc định, xóa khi xử lý xong hoặc gặp lỗi chuyển đổi. Tệp bị hủy trước khi xử lý phụ thuộc cơ chế dọn tệp của Livewire.
 - Giữ ba bố cục `freeform_full`, `academic_box`, `standard` với wrapper `tdu-imported-article` và `data-imported-layout` tại đầu ra importer. Việc lọc áp dụng cho tài liệu nhập mới, không sửa dữ liệu cũ hoặc thay thế kiểm soát HTML khi soạn thủ công.
-- Kiểm thử bằng `php vendor/bin/phpunit --filter=ArticleImportTest`.
+- Kiểm thử bằng `php vendor/bin/phpunit --filter="ArticleImportTest|ArticleReviewTest"`.
 
 ## 7. Khởi tạo và đồng bộ dữ liệu
 

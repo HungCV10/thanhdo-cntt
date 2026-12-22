@@ -4,6 +4,7 @@ namespace App\Services\Documents;
 
 use App\Models\Post;
 use App\Services\DocumentArticleImporter;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
 use Throwable;
@@ -29,15 +30,30 @@ final class ImportDraft
         $warnings = $parsed['warnings'];
         unset($parsed['warnings']);
         try {
-            return Post::create([
-                ...$parsed,
-                'slug' => self::uniqueSlug($parsed['title']),
-                'category_id' => $category,
-                'user_id' => $author,
-                'status' => 'draft',
-                'is_featured' => $featured,
-                'published_at' => null,
-            ]);
+            if ($duplicate = ImportFingerprints::findDuplicate($parsed)) {
+                throw new DuplicateImport($duplicate);
+            }
+
+            for ($attempt = 1; $attempt <= 3; $attempt++) {
+                try {
+                    return Post::create([
+                        ...$parsed,
+                        'slug' => self::uniqueSlug($parsed['title']),
+                        'category_id' => $category,
+                        'user_id' => $author,
+                        'status' => 'draft',
+                        'is_featured' => $featured,
+                        'published_at' => null,
+                    ]);
+                } catch (UniqueConstraintViolationException $error) {
+                    if ($duplicate = ImportFingerprints::findDuplicate($parsed)) {
+                        throw new DuplicateImport($duplicate);
+                    }
+                    if ($attempt === 3) {
+                        throw $error;
+                    }
+                }
+            }
         } catch (Throwable $error) {
             $this->importer->discardImages();
             throw $error;
