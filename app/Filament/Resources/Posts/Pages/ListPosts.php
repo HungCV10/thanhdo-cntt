@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Posts\Pages;
 
+use App\Enums\PostPublicationState;
 use App\Filament\Resources\Posts\PostResource;
 use App\Models\Category;
 use App\Models\Post;
@@ -15,6 +16,8 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
+use Filament\Schemas\Components\Tabs\Tab;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\HtmlString;
 use InvalidArgumentException;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
@@ -23,6 +26,18 @@ use Throwable;
 class ListPosts extends ListRecords
 {
     protected static string $resource = PostResource::class;
+
+    public function getTabs(): array
+    {
+        $tabs = ['all' => Tab::make('Tất cả')];
+        foreach (PostPublicationState::cases() as $state) {
+            $tabs[$state->value] = Tab::make($state->label())
+                ->badge(fn () => Post::inPublicationState($state)->count())
+                ->modifyQueryUsing(fn (Builder $query) => $query->inPublicationState($state));
+        }
+
+        return $tabs;
+    }
 
     protected function getHeaderActions(): array
     {

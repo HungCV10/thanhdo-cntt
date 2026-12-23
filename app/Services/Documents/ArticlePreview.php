@@ -8,18 +8,43 @@ use Illuminate\Support\Str;
 
 final class ArticlePreview
 {
+    private const LAYOUTS = ['freeform_full' => 'freeform', 'academic_box' => 'academic', 'standard' => 'standard'];
+
     public function __construct(private readonly ArticleSanitizer $sanitizer) {}
 
     public function safeContent(string $html): string
     {
-        if (preg_match('~^<div class="tdu-imported-article tdu-layout-(freeform|academic|standard)" data-imported-layout="(freeform_full|academic_box|standard)">(.*)</div>$~sD', trim($html), $match)) {
-            $layout = ['freeform_full' => 'freeform', 'academic_box' => 'academic', 'standard' => 'standard'][$match[2]];
+        if ($layout = $this->layoutFromHtml($html)) {
+            preg_match('~^<div\b[^>]*>(.*)</div>$~siD', trim($html), $match);
 
-            return '<div class="tdu-imported-article tdu-layout-'.$layout.'" data-imported-layout="'.$match[2].'">'
-                .$this->sanitizer->clean($match[3], true).'</div>';
+            return $this->wrapLayout($this->sanitizer->clean($match[1], true), $layout);
         }
 
         return $this->sanitizer->clean($html, true);
+    }
+
+    public function preserveLayout(string $html, string $previous): string
+    {
+        if (! $this->layoutFromHtml($html) && ($layout = $this->layoutFromHtml($previous))) {
+            return $this->wrapLayout($html, $layout);
+        }
+
+        return $html;
+    }
+
+    private function layoutFromHtml(string $html): ?string
+    {
+        if (preg_match('~^<div\b([^>]*)>.*</div>$~siD', trim($html), $outer)
+            && preg_match('~(?:^|\s)data-imported-layout\s*=\s*["\x27](freeform_full|academic_box|standard)["\x27]~i', $outer[1], $attribute)) {
+            return strtolower($attribute[1]);
+        }
+
+        return null;
+    }
+
+    private function wrapLayout(string $html, string $layout): string
+    {
+        return '<div class="tdu-imported-article tdu-layout-'.self::LAYOUTS[$layout].'" data-imported-layout="'.$layout.'">'.$html.'</div>';
     }
 
     public function thumbnailOptions(Post $post): array

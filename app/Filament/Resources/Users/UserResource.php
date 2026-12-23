@@ -23,11 +23,11 @@ class UserResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Hệ thống';
 
-    protected static ?string $navigationLabel = 'Tài khoản Quản trị';
+    protected static ?string $navigationLabel = 'Tài khoản';
 
     protected static ?string $modelLabel = 'Tài khoản';
 
-    protected static ?string $pluralModelLabel = 'Tài khoản Quản trị viên';
+    protected static ?string $pluralModelLabel = 'Tài khoản';
 
     protected static ?int $navigationSort = 2;
 

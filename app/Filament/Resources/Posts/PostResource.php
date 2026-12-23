@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Posts;
 
+use App\Enums\PostPublicationState;
 use App\Filament\Resources\Posts\Pages\CreatePost;
 use App\Filament\Resources\Posts\Pages\EditPost;
 use App\Filament\Resources\Posts\Pages\ListPosts;
@@ -24,7 +25,7 @@ class PostResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Nội dung & Tin tức';
 
-    protected static ?string $navigationLabel = 'Bài viết & Tin tức';
+    protected static ?string $navigationLabel = 'Bài viết';
 
     protected static ?string $modelLabel = 'Bài viết';
 
@@ -34,7 +35,14 @@ class PostResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        return (string) static::getModel()::count();
+        $count = Post::inPublicationState(PostPublicationState::Draft)->count();
+
+        return $count ? (string) $count : null;
+    }
+
+    public static function getNavigationBadgeTooltip(): ?string
+    {
+        return 'Bản nháp cần kiểm tra';
     }
 
     public static function form(Schema $schema): Schema

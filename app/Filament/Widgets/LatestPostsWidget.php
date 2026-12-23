@@ -2,9 +2,8 @@
 
 namespace App\Filament\Widgets;
 
-use App\Filament\Resources\Posts\PostResource;
+use App\Filament\Resources\Posts\Actions\PostActions;
 use App\Models\Post;
-use Filament\Actions\Action;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -12,17 +11,16 @@ use Filament\Widgets\TableWidget as BaseWidget;
 
 class LatestPostsWidget extends BaseWidget
 {
-    protected static ?int $sort = 3;
+    protected static ?int $sort = 4;
 
-    protected int | string | array $columnSpan = 'full';
+    protected int|string|array $columnSpan = 'full';
 
     public function table(Table $table): Table
     {
         return $table
-            ->heading('BÀI VIẾT & TIN TỨC CẬP NHẬT GẦN ĐÂY')
-            ->description('Danh sách các bài viết, tin tức hoạt động mới nhất của Khoa Công nghệ thông tin')
+            ->heading('Bài viết cập nhật gần đây')
             ->query(
-                Post::query()->with(['category', 'author'])->latest('published_at')
+                Post::query()->with(['category', 'author'])->latest('updated_at')->latest('id')
             )
             ->paginated([5, 10, 20, 50])
             ->defaultPaginationPageOption(5)
@@ -36,21 +34,11 @@ class LatestPostsWidget extends BaseWidget
                     ->label('Chuyên mục')
                     ->badge()
                     ->color('primary'),
-                TextColumn::make('status')
+                TextColumn::make('publication_state')
                     ->label('Trạng thái')
+                    ->state(fn (Post $record): string => $record->publicationState()->label())
                     ->badge()
-                    ->formatStateUsing(fn (string $state): string => match ($state) {
-                        'published' => 'Đã xuất bản',
-                        'draft' => 'Bản nháp',
-                        'archived' => 'Lưu trữ',
-                        default => $state,
-                    })
-                    ->color(fn (string $state): string => match ($state) {
-                        'published' => 'success',
-                        'draft' => 'warning',
-                        'archived' => 'gray',
-                        default => 'gray',
-                    }),
+                    ->color(fn (Post $record): string => $record->publicationState()->color()),
                 IconColumn::make('is_featured')
                     ->label('Tiêu điểm')
                     ->boolean(),
@@ -59,13 +47,11 @@ class LatestPostsWidget extends BaseWidget
                     ->numeric(),
                 TextColumn::make('published_at')
                     ->label('Ngày đăng')
-                    ->dateTime('d/m/Y H:i'),
+                    ->dateTime('d/m/Y H:i')->placeholder('Chưa đặt'),
+                TextColumn::make('updated_at')->label('Cập nhật')->since(),
             ])
             ->recordActions([
-                Action::make('edit')
-                    ->label('Biên tập')
-                    ->icon('heroicon-m-pencil-square')
-                    ->url(fn (Post $record): string => PostResource::getUrl('edit', ['record' => $record])),
+                PostActions::review(),
             ]);
     }
 }

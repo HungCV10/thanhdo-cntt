@@ -118,7 +118,7 @@ Code còn chấp nhận một số slug cũ như tin-tuc-hoat-dong-khoa, khoa-ho
 
 - Truy cập `/admin` (trang đăng nhập `/admin/login`); cấu hình tại [AdminPanelProvider.php](app/Providers/Filament/AdminPanelProvider.php).
 - Filament tự discovery resources, pages, widgets. Mỗi module thường có `*Resource.php`, `Pages/List*.php`, `Create*.php`, `Edit*.php`, `Schemas/*Form.php`, `Tables/*Table.php`.
-- Dashboard: AdminWorkdeskWidget, StatsOverview, LatestPostsWidget; style admin ở `resources/views/filament/admin/`, view workdesk ở `resources/views/filament/widgets/`.
+- Dashboard: AdminWorkdeskWidget (view `cms-workdesk.blade.php`), StatsOverview, PendingPostsWidget và LatestPostsWidget. Có lối tắt mở trực tiếp import Word, tạo bài, xem bản nháp, sự kiện, đồ án, nghiên cứu và hộp thư. Thống kê dùng trạng thái công khai thực tế, bài hẹn giờ, bài cần kiểm tra, liên hệ mới và sự kiện upcoming chưa đến giờ bắt đầu. Admin hiển thị tiếng Việt theo bộ dịch Filament.
 
 | Nhóm admin | Resource hoạt động theo code | Nội dung |
 | --- | --- | --- |
@@ -128,6 +128,14 @@ Code còn chấp nhận một số slug cũ như tin-tuc-hoat-dong-khoa, khoa-ho
 | Hệ thống | Users, SiteSettings | Tài khoản quản trị, cấu hình cổng thông tin |
 
 Các Resource trên có trang list/create/edit; thao tác xóa tùy cấu hình page/table. Filament dùng Schema API phiên bản 5, không áp dụng nguyên mẫu Form API từ các hướng dẫn Filament 3.
+
+### Quản lý bài viết và chuyên mục
+
+- `PostPublicationState` dùng chung cho dashboard, danh sách và trang duyệt. Bản nháp dùng `status=draft`; đã đăng đáp ứng `Post::published()`; hẹn giờ dùng `status=published` với `published_at` tương lai; lưu trữ dùng `status=archived`; bài có trạng thái không hợp lệ hoặc thiếu ngày đăng thuộc nhóm Cần kiểm tra. Không cần migration cho trạng thái lưu trữ.
+- Danh sách có các tab trạng thái, tìm theo tiêu đề/slug/tóm tắt và lọc chuyên mục, tác giả, nổi bật, khoảng ngày đăng. Dùng **Kiểm tra bài** để duyệt nội dung. Có thể gỡ bài hoặc hủy lịch về bản nháp, lưu trữ từng bài hoặc hàng loạt. Lưu trữ giữ nội dung và URL, gỡ bài khỏi public và sitemap. Khôi phục về bản nháp sẽ xóa thời điểm đăng cũ. Xóa vĩnh viễn yêu cầu bài đang lưu trữ và xác nhận; kiểm tra quyền từng bản ghi khi xóa hàng loạt. Lịch sử phiên bản và khôi phục sau xóa chưa có.
+- Khi tạo/sửa nội dung và xuất bản, `PostLifecycle` sử dụng bộ lọc HTML của preview. Khi chỉnh bài import, giữ wrapper của bố cục cũ nếu trình soạn thảo loại bỏ wrapper. Các bài cũ chưa chỉnh nội dung không được tự động chuyển đổi HTML.
+- `Category::SYSTEM_SLUGS` bảo vệ sáu slug chuẩn và bốn slug tương thích còn được controller/route sử dụng. Được đổi tên hiển thị nhưng không đổi slug hoặc xóa chuyên mục hệ thống. Chuyên mục tùy chỉnh chỉ xóa khi không có bài viết. Đổi tên không tự sinh lại slug đã tồn tại.
+- Tài khoản có bộ lọc vai trò/trạng thái, nút khóa và mở khóa qua service `AdminAccounts`. Các điều kiện bảo vệ tài khoản đang đăng nhập và thu hồi phiên được giữ nguyên.
 
 ### Phân quyền và liên hệ
 

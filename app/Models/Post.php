@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use App\Enums\PostPublicationState;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Post Model
@@ -15,6 +17,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class Post extends Model
 {
+    protected static function booted(): void
+    {
+        static::deleting(function (self $post): void {
+            if (self::whereKey($post->getKey())->lockForUpdate()->value('status') !== 'archived') {
+                throw ValidationException::withMessages(['data.status' => 'Chỉ có thể xóa vĩnh viễn bài đã lưu trữ.']);
+            }
+        });
+    }
+
     protected $fillable = [
         'category_id',
         'user_id',
@@ -79,6 +90,16 @@ class Post extends Model
         return $query->where('status', 'published')
             ->whereNotNull('published_at')
             ->where('published_at', '<=', now());
+    }
+
+    public function publicationState(): PostPublicationState
+    {
+        return PostPublicationState::forPost($this);
+    }
+
+    public function scopeInPublicationState(Builder $query, PostPublicationState $state): Builder
+    {
+        return $state->query($query);
     }
 
     /**

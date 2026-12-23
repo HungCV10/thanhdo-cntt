@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Categories\Tables;
 
+use App\Models\Category;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -22,6 +23,11 @@ class CategoriesTable
                 TextColumn::make('slug')
                     ->label('Slug')
                     ->searchable(),
+                TextColumn::make('category_type')
+                    ->label('Loại')
+                    ->state(fn (Category $record): string => $record->isSystem() ? 'Hệ thống' : 'Tùy chỉnh')
+                    ->badge()
+                    ->color(fn (Category $record): string => $record->isSystem() ? 'info' : 'gray'),
                 TextColumn::make('posts_count')
                     ->label('Số bài viết')
                     ->counts('posts')
@@ -32,14 +38,14 @@ class CategoriesTable
             ])
             ->defaultSort('sort_order')
             ->paginated([5, 10, 20, 50])
-            ->defaultPaginationPageOption(5)
+            ->defaultPaginationPageOption(10)
             ->recordActions([
                 EditAction::make(),
-                DeleteAction::make(),
+                DeleteAction::make()->databaseTransaction(),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    DeleteBulkAction::make()->authorizeIndividualRecords('delete')->databaseTransaction(),
                 ]),
             ]);
     }

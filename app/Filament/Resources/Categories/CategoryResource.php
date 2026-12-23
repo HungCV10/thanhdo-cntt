@@ -23,7 +23,7 @@ class CategoryResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Nội dung & Tin tức';
 
-    protected static ?string $navigationLabel = 'Chuyên mục tin tức';
+    protected static ?string $navigationLabel = 'Chuyên mục';
 
     protected static ?string $modelLabel = 'Chuyên mục';
 

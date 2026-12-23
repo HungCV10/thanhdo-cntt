@@ -12,10 +12,8 @@
                                 Trùng tài liệu · Dùng bài hiện có
                             @elseif($entry['status'] === 'error')
                                 Lỗi nhập tài liệu
-                            @elseif($entry['post']?->published_at && $entry['post']?->status === 'published')
-                                {{ $entry['post']->published_at->isFuture() ? 'Đã lên lịch' : 'Đã đăng' }}
                             @else
-                                {{ $entry['post'] ? 'Bản nháp' : 'Bài không còn tồn tại' }}
+                                {{ $entry['post'] ? $entry['post']->publicationState()->label() : 'Bài không còn tồn tại' }}
                             @endif
                         </div>
                         @foreach($entry['messages'] as $message)

@@ -25,12 +25,9 @@
     }
 
     /* Thanh Sidebar màu Xanh Navy đậm (#002b5c) chuẩn nhận diện Đại học Thành Đô – LUÔN HIỂN THỊ ĐẦY ĐỦ DANH MỤC (KHÔNG THU NHỎ CHỈ CÒN ICON) */
-    aside.fi-sidebar {
+    #fi-main-sidebar {
         background-color: #002b5c !important;
         border-right: 1px solid #001f42 !important;
-        width: 17.5rem !important;
-        min-width: 17.5rem !important;
-        max-width: 17.5rem !important;
     }
     .fi-sidebar-header {
         background-color: #001f42 !important;
@@ -39,21 +36,21 @@
         padding-bottom: 0.75rem !important;
     }
     /* Luôn hiển thị đầy đủ chữ danh mục, nhóm chức năng và badge trên Sidebar */
-    aside.fi-sidebar .fi-sidebar-item-label,
-    aside.fi-sidebar .fi-sidebar-group-label,
-    aside.fi-sidebar .fi-sidebar-header-logo-ctn,
-    aside.fi-sidebar .tdu-brand-wrap {
+    #fi-main-sidebar .fi-sidebar-item-label,
+    #fi-main-sidebar .fi-sidebar-group-label,
+    #fi-main-sidebar .fi-sidebar-header-logo-ctn,
+    #fi-main-sidebar .tdu-brand-wrap {
         display: flex !important;
         opacity: 1 !important;
         visibility: visible !important;
         width: auto !important;
     }
-    aside.fi-sidebar .fi-sidebar-group-items {
+    #fi-main-sidebar .fi-sidebar-group-items {
         display: flex !important;
         flex-direction: column !important;
     }
-    aside.fi-sidebar .fi-sidebar-item-badge-ctn,
-    aside.fi-sidebar .fi-sidebar-item .fi-badge {
+    #fi-main-sidebar .fi-sidebar-item-badge-ctn,
+    #fi-main-sidebar .fi-sidebar-item .fi-badge {
         display: inline-flex !important;
     }
     /* Ẩn các nút thu gọn sidebar sang chế độ chỉ còn icon */
@@ -108,7 +105,7 @@
     }
 
     /* Các mục menu trên Sidebar */
-    .fi-sidebar-item-button {
+    .fi-sidebar-item-btn {
         border-radius: 6px !important;
         padding-top: 0.45rem !important;
         padding-bottom: 0.45rem !important;
@@ -122,18 +119,18 @@
     .fi-sidebar-item-icon {
         color: #93c5fd !important;
     }
-    .fi-sidebar-item-button:hover {
+    .fi-sidebar-item-btn:hover {
         background-color: rgba(255, 255, 255, 0.1) !important;
     }
-    .fi-sidebar-item-button:hover .fi-sidebar-item-label,
-    .fi-sidebar-item-button:hover .fi-sidebar-item-icon {
+    .fi-sidebar-item-btn:hover .fi-sidebar-item-label,
+    .fi-sidebar-item-btn:hover .fi-sidebar-item-icon {
         color: #ffffff !important;
     }
 
     /* Mục menu đang chọn (Active) */
-    .fi-sidebar-item.fi-active > .fi-sidebar-item-button {
-        background-color: #f37021 !important;
-        box-shadow: 0 2px 5px rgba(0, 0, 0, 0.22) !important;
+    .fi-sidebar-item.fi-active > .fi-sidebar-item-btn {
+        background-color: #003876 !important;
+        box-shadow: inset 3px 0 #f37021 !important;
     }
     .fi-sidebar-item.fi-active .fi-sidebar-item-label,
     .fi-sidebar-item.fi-active .fi-sidebar-item-icon {
@@ -155,7 +152,7 @@
     }
 
     /* Thanh Topbar trên cùng */
-    .fi-topbar > nav {
+    nav.fi-topbar {
         background-color: #ffffff !important;
         border-bottom: 1px solid #cbd5e1 !important;
     }
@@ -174,7 +171,7 @@
         font-size: 0.75rem;
         font-weight: 700;
         color: #ffffff !important;
-        background-color: #f37021;
+        background-color: #b74300;
         text-decoration: none;
         transition: background-color 0.15s ease;
     }
@@ -346,6 +343,93 @@
         font-weight: 700 !important;
         text-transform: uppercase !important;
         font-size: 0.72rem !important;
+    }
+    nav.fi-topbar .tdu-brand-title { color: #003876 !important; }
+    nav.fi-topbar .tdu-brand-sub { color: #9a3412 !important; }
+    #fi-main-sidebar a:focus-visible,
+    .tdu-cms-workdesk a:focus-visible {
+        outline: 2px solid #fbbf24;
+        outline-offset: 3px;
+    }
+    .tdu-cms-workdesk {
+        background: #fff;
+        border: 1px solid #dbe3ed;
+        border-radius: 10px;
+        padding: clamp(16px, 3vw, 28px);
+        border-top: 4px solid #003876;
+    }
+    .tdu-cms-workdesk-heading {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 20px;
+    }
+    .tdu-cms-workdesk-kicker {
+        color: #003876;
+        font-size: .79rem;
+        font-weight: 700;
+    }
+    .tdu-cms-workdesk h2 {
+        color: #0f172a;
+        font-size: clamp(1.25rem, 2.4vw, 1.7rem);
+        font-weight: 700;
+        overflow-wrap: anywhere;
+        margin: 4px 0;
+    }
+    .tdu-cms-workdesk-date {
+        color: #475569;
+        font-size: .875rem;
+    }
+    .tdu-cms-workdesk-main-actions {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+    .tdu-cms-workdesk-main-actions .fi-btn {
+        min-height: 44px;
+    }
+    .tdu-cms-workdesk-links {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+        gap: 8px;
+        border-top: 1px solid #e2e8f0;
+        margin-top: 20px;
+        padding-top: 16px;
+    }
+    .tdu-cms-workdesk-links a {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: #003876;
+        font-size: .875rem;
+        font-weight: 600;
+        min-height: 44px;
+        padding: 8px 12px;
+        border: 1px solid #dbe3ed;
+        border-radius: 6px;
+        background: #f8fafc;
+        text-decoration: none;
+    }
+    .tdu-cms-workdesk-links a:hover {
+        background: #e8eff8;
+        border-color: #9fb3cc;
+    }
+    .tdu-cms-workdesk-icon {
+        width: 20px;
+        height: 20px;
+        flex-shrink: 0;
+    }
+    @media (max-width: 480px) {
+        .tdu-cms-workdesk-main-actions {
+            width: 100%;
+        }
+        .tdu-cms-workdesk-main-actions .fi-btn {
+            flex: 1 1 auto;
+        }
+        .tdu-cms-workdesk-links {
+            grid-template-columns: 1fr 1fr;
+        }
     }
 </style>
 <script>

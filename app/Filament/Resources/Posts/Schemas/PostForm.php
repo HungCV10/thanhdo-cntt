@@ -29,6 +29,7 @@ class PostForm
             ->columns(3)
             ->components([
                 Section::make('⚡ Nạp tự động từ File Giảng viên gửi (.docx, .html, .md)')
+                    ->visible(fn (?Post $record) => $record?->status !== 'archived')
                     ->description('Nội dung được lọc và điền vào biểu mẫu. Kiểm tra bố cục và trạng thái trước khi lưu.')
                     ->columnSpanFull()
                     ->schema([
@@ -142,10 +143,13 @@ class PostForm
                             ->required(),
                         Select::make('status')
                             ->label('Trạng thái xuất bản')
-                            ->options([
-                                'published' => 'Đã xuất bản (Hiển thị công khai)',
+                            ->options(fn (?Post $record) => [
+                                'published' => 'Xuất bản / Hẹn giờ',
                                 'draft' => 'Bản nháp (Chờ duyệt)',
+                                ...($record?->status === 'archived' ? ['archived' => 'Lưu trữ'] : []),
                             ])
+                            ->disabled(fn (?Post $record) => $record?->status === 'archived')
+                            ->helperText('Nên lưu bản nháp rồi dùng Kiểm tra bài để xem trước và xác nhận đăng.')
                             ->default('draft')
                             ->live()
                             ->afterStateUpdated(function ($state, callable $get, callable $set): void {
@@ -156,6 +160,7 @@ class PostForm
                             ->required(),
                         DateTimePicker::make('published_at')
                             ->label('Thời điểm đăng bài')
+                            ->disabled(fn (?Post $record) => $record?->status === 'archived')
                             ->requiredIf('status', 'published'),
                         Select::make('user_id')
                             ->label('Người biên tập')

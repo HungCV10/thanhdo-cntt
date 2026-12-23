@@ -2,10 +2,13 @@
 
 namespace App\Filament\Resources\Posts\Pages;
 
+use App\Enums\PostPublicationState;
+use App\Filament\Resources\Posts\Actions\PostActions;
 use App\Filament\Resources\Posts\PostResource;
 use App\Models\Category;
 use App\Models\Post;
 use App\Services\Documents\ArticlePreview;
+use App\Services\PostLifecycle;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
@@ -101,6 +104,8 @@ class ReviewPost extends EditRecord
                 ->color('gray')->icon('heroicon-o-pencil-square')
                 ->url(fn () => PostResource::getUrl('edit', ['record' => $this->getRecord()])),
             $this->publishAction('publishReviewed'),
+            PostActions::returnToDraft(),
+            PostActions::archive(),
         ];
     }
 
@@ -142,18 +147,7 @@ class ReviewPost extends EditRecord
                     throw ValidationException::withMessages(['data.title' => 'Bài đã thay đổi. Tải lại trang và kiểm tra nội dung trước khi đăng.']);
                 }
 
-                try {
-                    $content = app(ArticlePreview::class)->safeContent($fresh->content);
-                } catch (InvalidArgumentException $error) {
-                    throw ValidationException::withMessages(['data.title' => $error->getMessage()]);
-                }
-
-                $text = html_entity_decode(strip_tags($content), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-                if (trim(preg_replace('/[\s\p{Z}\p{Cf}]+/u', ' ', $text)) === '' && ! preg_match('/<img\b[^>]*\bsrc="/i', $content)) {
-                    throw ValidationException::withMessages(['data.title' => 'Bài chưa có nội dung hợp lệ để xuất bản.']);
-                }
-
-                $data['content'] = $content;
+                $data['content'] = app(PostLifecycle::class)->preparePublication($fresh->content, 'data.title');
                 $data['status'] = 'published';
                 $data['published_at'] = $this->publishAt;
             }
@@ -178,16 +172,12 @@ class ReviewPost extends EditRecord
     private function publicationState(): string
     {
         $post = $this->getRecord();
-        if ($post->status === 'draft') {
-            return 'Bản nháp · Chưa công khai';
-        }
-        if ($post->status === 'published' && $post->published_at) {
-            return $post->published_at->isFuture()
-                ? 'Hẹn giờ · '.$post->published_at->format('d/m/Y H:i')
-                : 'Đang công khai';
-        }
 
-        return 'Chưa công khai';
+        return match ($post->publicationState()) {
+            PostPublicationState::Scheduled => 'Hẹn giờ · '.$post->published_at->format('d/m/Y H:i'),
+            PostPublicationState::Published => 'Đang công khai',
+            default => $post->publicationState()->label().' · Chưa công khai',
+        };
     }
 
     private function previewDocument(Get $get): string

@@ -8,7 +8,9 @@ class AdminWorkdeskWidget extends Widget
 {
     protected static ?int $sort = 1;
 
-    protected int | string | array $columnSpan = 'full';
+    protected static ?bool $isLazyLoaded = false;
 
-    protected string $view = 'filament.widgets.admin-workdesk';
+    protected int|string|array $columnSpan = 'full';
+
+    protected string $view = 'filament.widgets.cms-workdesk';
 }
