@@ -161,7 +161,8 @@ class ThanhDoOfficialDataSync
     {
         $summary = ['created' => 0, 'kept' => 0];
         $add = static function (string $model, array $key, array $values) use (&$summary, $dryRun): Model {
-            $record = $dryRun ? $model::firstOrNew($key, $values) : $model::firstOrCreate($key, $values);
+            $query = $model === Post::class ? Post::withTrashed() : $model::query();
+            $record = $dryRun ? $query->firstOrNew($key, $values) : $query->firstOrCreate($key, $values);
             $new = $dryRun ? ! $record->exists : $record->wasRecentlyCreated;
             $summary[$new ? 'created' : 'kept']++;
 

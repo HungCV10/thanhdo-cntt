@@ -17,7 +17,7 @@ final class ImportDraft
     {
         $base = rtrim(Str::substr(Str::slug($title), 0, 240), '-') ?: 'bai-viet-'.Str::lower(Str::random(6));
         $slug = $base;
-        for ($suffix = 1; Post::where('slug', $slug)->exists(); $suffix++) {
+        for ($suffix = 1; Post::withTrashed()->where('slug', $slug)->exists(); $suffix++) {
             $slug = $base.'-'.$suffix;
         }
 

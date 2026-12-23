@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -17,11 +18,54 @@ use Illuminate\Validation\ValidationException;
  */
 class Post extends Model
 {
+    use SoftDeletes {
+        restore as private restoreWithEvents;
+        forceDelete as private forceDeleteWithEvents;
+    }
+
+    public ?int $restoringRevisionId = null;
+
     protected static function booted(): void
     {
         static::deleting(function (self $post): void {
-            if (self::whereKey($post->getKey())->lockForUpdate()->value('status') !== 'archived') {
-                throw ValidationException::withMessages(['data.status' => 'Chỉ có thể xóa vĩnh viễn bài đã lưu trữ.']);
+            $fresh = self::withTrashed()->whereKey($post->getKey())->lockForUpdate()->firstOrFail();
+            if ($fresh->status !== 'archived' || $fresh->trashed() !== $post->isForceDeleting()) {
+                throw ValidationException::withMessages(['data.status' => 'Chỉ đưa bài lưu trữ vào thùng rác hoặc xóa vĩnh viễn bài trong thùng rác.']);
+            }
+            $post->setRawAttributes($fresh->getAttributes(), true);
+        });
+
+        static::restoring(function (self $post): void {
+            $fresh = self::onlyTrashed()->whereKey($post->getKey())->lockForUpdate()->firstOrFail();
+            $post->setRawAttributes($fresh->getAttributes(), true);
+            $post->status = 'draft';
+            $post->published_at = null;
+        });
+    }
+
+    // Lưu bài và lịch sử trong cùng giao dịch, kể cả khi gọi Eloquent trực tiếp.
+    public function save(array $options = [])
+    {
+        return $this->getConnection()->transaction(fn () => parent::save($options));
+    }
+
+    public function delete()
+    {
+        return $this->getConnection()->transaction(fn () => parent::delete());
+    }
+
+    public function restore()
+    {
+        return $this->getConnection()->transaction(fn () => $this->restoreWithEvents());
+    }
+
+    public function forceDelete()
+    {
+        return $this->getConnection()->transaction(function () {
+            try {
+                return $this->forceDeleteWithEvents();
+            } finally {
+                $this->forceDeleting = false;
             }
         });
     }
@@ -68,6 +112,11 @@ class Post extends Model
     public function author(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
+    }
+
+    public function revisions(): HasMany
+    {
+        return $this->hasMany(PostRevision::class);
     }
 
     /**

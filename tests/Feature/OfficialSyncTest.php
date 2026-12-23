@@ -37,6 +37,21 @@ class OfficialSyncTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_sync_keeps_the_original_record_in_trash(): void
+    {
+        $this->createUser('admin');
+        ThanhDoOfficialDataSync::syncAll();
+        $post = Post::firstOrFail();
+        $post->update(['status' => 'archived', 'title' => 'Giữ bài trong thùng rác']);
+        $post->delete();
+        $count = Post::withTrashed()->count();
+        $this->assertSame(0, ThanhDoOfficialDataSync::syncAll(dryRun: true)['created']);
+        $this->assertSame(0, ThanhDoOfficialDataSync::syncAll()['created']);
+        $this->assertSame($count, Post::withTrashed()->count());
+        $this->assertSoftDeleted($post);
+        $this->assertSame('Giữ bài trong thùng rác', Post::withTrashed()->findOrFail($post->id)->title);
+    }
+
     public function test_sync_is_additive_and_does_not_reassign_content(): void
     {
         $requests = [];

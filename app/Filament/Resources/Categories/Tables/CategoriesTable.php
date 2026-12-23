@@ -29,8 +29,8 @@ class CategoriesTable
                     ->badge()
                     ->color(fn (Category $record): string => $record->isSystem() ? 'info' : 'gray'),
                 TextColumn::make('posts_count')
-                    ->label('Số bài viết')
-                    ->counts('posts')
+                    ->label('Số bài (kể cả thùng rác)')
+                    ->counts(['posts' => fn ($query) => $query->withTrashed()])
                     ->sortable(),
                 TextColumn::make('sort_order')
                     ->label('Thứ tự')

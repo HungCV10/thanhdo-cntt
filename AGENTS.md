@@ -41,6 +41,8 @@ Các đường dẫn đầy đủ và route names được mô tả trong README
 ## 4. Quy tắc nghiệp vụ không được phá vỡ
 
 - Bài xuất bản công khai: dùng Post::published() (status published, có published_at và thời điểm đăng không nằm trong tương lai). Không đưa bản nháp ra public.
+- Post sử dụng xóa mềm. Chỉ chuyển bài lưu trữ vào thùng rác và chỉ xóa vĩnh viễn từng bài trong thùng rác khi có xác nhận. Khôi phục bài hoặc phiên bản về trạng thái bản nháp, bảo toàn slug và kiểm tra trước khi đăng lại.
+- Dùng Eloquent events khi ghi thay đổi bài, chuyên mục, tài khoản và cấu hình để giữ lịch sử/nhật ký. Không gộp thao tác ghi dữ liệu bằng query builder làm mất các sự kiện này. Không lưu giá trị mật khẩu, token, dữ liệu liên hệ hoặc giá trị cấu hình vào nhật ký quản trị.
 - Đồ án công khai: dùng StudentProject::public(). Không công khai dự án is_public=false.
 - Giữ slug duy nhất, route names và liên kết hiện có; nếu cần đổi URL phải kiểm tra mọi nơi sử dụng và cân nhắc redirect tương thích.
 - Bài xuất hiện theo category slug tại các trang tương ứng. Sáu slug chuẩn: tin-tuc-su-kien, nganh-khoa-hoc-du-lieu, nganh-he-thong-thong-tin, nghien-cuu-khoa-hoc, do-an-sinh-vien-thadoer, hoc-ky-doanh-nghiep-will. Không đổi slug hoặc xóa category mà chưa kiểm tra liên kết và dữ liệu.

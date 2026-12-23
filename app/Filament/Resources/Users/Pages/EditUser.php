@@ -22,7 +22,7 @@ class EditUser extends EditRecord
     {
         return [
             DeleteAction::make()
-                ->hidden(fn (User $record): bool => $record->is(auth()->user()) || $record->posts()->exists())
+                ->hidden(fn (User $record): bool => $record->is(auth()->user()) || $record->posts()->withTrashed()->exists())
                 ->using(fn (User $record): bool => app(AdminAccounts::class)->delete(auth()->user(), $record)),
         ];
     }

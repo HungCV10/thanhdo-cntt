@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\User;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
 final class CreateInitialAdmin extends Command
@@ -43,7 +44,7 @@ final class CreateInitialAdmin extends Command
             return self::FAILURE;
         }
 
-        User::create([...$validator->validated(), 'role' => 'admin', 'is_active' => true]);
+        DB::transaction(fn () => User::create([...$validator->validated(), 'role' => 'admin', 'is_active' => true]));
         $this->info('Đã tạo quản trị viên.');
 
         return self::SUCCESS;

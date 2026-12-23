@@ -34,7 +34,7 @@ final class ImportFingerprints
 
     public static function findDuplicate(array $parsed, ?int $exceptId = null): ?Post
     {
-        $query = Post::query()->when($exceptId, fn ($query) => $query->whereKeyNot($exceptId));
+        $query = Post::withTrashed()->when($exceptId, fn ($query) => $query->whereKeyNot($exceptId));
         $match = (clone $query)->where(function ($query) use ($parsed): void {
             $query->where('import_source_hash', $parsed['import_source_hash'])
                 ->orWhere('import_content_hash', $parsed['import_content_hash']);

@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Posts;
 use App\Enums\PostPublicationState;
 use App\Filament\Resources\Posts\Pages\CreatePost;
 use App\Filament\Resources\Posts\Pages\EditPost;
+use App\Filament\Resources\Posts\Pages\HistoryPost;
 use App\Filament\Resources\Posts\Pages\ListPosts;
 use App\Filament\Resources\Posts\Pages\ReviewPost;
 use App\Filament\Resources\Posts\Schemas\PostForm;
@@ -61,6 +62,7 @@ class PostResource extends Resource
             'index' => ListPosts::route('/'),
             'create' => CreatePost::route('/create'),
             'review' => ReviewPost::route('/{record}/review'),
+            'history' => HistoryPost::route('/{record}/history'),
             'edit' => EditPost::route('/{record}/edit'),
         ];
     }

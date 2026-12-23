@@ -49,10 +49,12 @@ class PostForm
                                 $importer = app(DocumentArticleImporter::class);
                                 try {
                                     $parsed = $importer->import($file);
-                                    if (ImportFingerprints::findDuplicate($parsed, $record?->getKey())) {
+                                    if ($duplicate = ImportFingerprints::findDuplicate($parsed, $record?->getKey())) {
                                         $importer->discardImages();
                                         Notification::make()->warning()->persistent()->title('Tài liệu trùng với bài đã có')
-                                            ->body('Hãy tìm bài hiện tại trong danh sách để kiểm tra hoặc cập nhật.')
+                                            ->body($duplicate->trashed()
+                                                ? 'Bài trùng đang trong thùng rác. Khôi phục bài cũ trước khi cập nhật.'
+                                                : 'Hãy tìm bài hiện tại trong danh sách để kiểm tra hoặc cập nhật.')
                                             ->send();
 
                                         return;

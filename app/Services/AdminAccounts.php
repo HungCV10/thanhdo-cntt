@@ -38,7 +38,7 @@ final class AdminAccounts
     {
         return DB::transaction(function () use ($actor, $target) {
             $account = $this->lockAccount($actor, $target);
-            if ($actor->is($account) || $account->posts()->exists()) {
+            if ($actor->is($account) || $account->posts()->withTrashed()->exists()) {
                 return false;
             }
             $this->revokeSessions($account);

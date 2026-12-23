@@ -52,7 +52,7 @@ class Category extends Model
     public function canBeDeleted(): bool
     {
         return ! $this->isSystem()
-            && (isset($this->posts_count) ? (int) $this->posts_count === 0 : ! $this->posts()->exists());
+            && (isset($this->posts_count) ? (int) $this->posts_count === 0 : ! $this->posts()->withTrashed()->exists());
     }
 
     /**

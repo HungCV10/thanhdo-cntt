@@ -11,6 +11,9 @@ use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Actions\ForceDeleteAction;
+use Filament\Actions\RestoreAction;
+use Filament\Actions\RestoreBulkAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\ImageColumn;
@@ -41,7 +44,7 @@ class PostsTable
                     ->sortable(),
                 TextColumn::make('publication_state')
                     ->label('Trạng thái')
-                    ->state(fn (Post $record): string => $record->publicationState()->label())
+                    ->state(fn (Post $record): string => $record->trashed() ? 'Trong thùng rác' : $record->publicationState()->label())
                     ->badge()
                     ->color(fn (Post $record): string => $record->publicationState()->color()),
                 IconColumn::make('is_featured')
@@ -57,6 +60,8 @@ class PostsTable
                     ->placeholder('Chưa đặt')
                     ->sortable(),
                 TextColumn::make('updated_at')->label('Cập nhật')->since()->sortable(),
+                TextColumn::make('deleted_at')->label('Ngày vào thùng rác')->dateTime('d/m/Y H:i')
+                    ->visible(fn ($livewire) => $livewire->activeTab === 'trash')->sortable(),
             ])
             ->modifyQueryUsing(fn (Builder $query) => $query->with(['category', 'author']))
             ->defaultSort('updated_at', 'desc')
@@ -88,14 +93,25 @@ class PostsTable
                         ->url(fn (Post $record) => route('posts.show', $record->slug))->openUrlInNewTab(),
                     PostActions::returnToDraft(),
                     PostActions::archive(),
-                    DeleteAction::make()->label('Xóa vĩnh viễn')->databaseTransaction(),
+                    PostActions::history(),
+                    DeleteAction::make()->label('Đưa vào thùng rác')->databaseTransaction(),
+                    RestoreAction::make()->label('Khôi phục bản nháp')->databaseTransaction()
+                        ->modalHeading('Khôi phục từ thùng rác')
+                        ->modalDescription('Bài sẽ trở về bản nháp cùng nội dung và URL cũ.'),
+                    ForceDeleteAction::make()->label('Xóa vĩnh viễn')->databaseTransaction()
+                        ->modalHeading('Xóa vĩnh viễn bài viết')
+                        ->modalDescription('Bài và lịch sử phiên bản sẽ bị xóa. Không thể khôi phục trong CMS. Nhật ký thao tác vẫn được giữ.'),
                 ])->label('Thao tác khác'),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    PostActions::bulkArchive(),
-                    DeleteBulkAction::make()->label('Xóa vĩnh viễn bài đã lưu trữ')
+                    PostActions::bulkArchive()->visible(fn ($livewire) => $livewire->activeTab !== 'trash'),
+                    DeleteBulkAction::make()->label('Đưa bài lưu trữ vào thùng rác')
+                        ->visible(fn ($livewire) => $livewire->activeTab !== 'trash')
                         ->authorizeIndividualRecords('delete')->databaseTransaction(),
+                    RestoreBulkAction::make()->label('Khôi phục về bản nháp')
+                        ->visible(fn ($livewire) => $livewire->activeTab === 'trash')
+                        ->authorizeIndividualRecords('restore')->databaseTransaction(),
                 ]),
             ]);
     }

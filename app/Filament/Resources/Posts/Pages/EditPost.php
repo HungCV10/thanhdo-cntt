@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Posts\Pages;
 
+use App\Filament\Resources\Posts\Actions\PostActions;
 use App\Filament\Resources\Posts\PostResource;
 use App\Models\Post;
 use App\Services\Documents\ArticlePreview;
@@ -45,7 +46,8 @@ class EditPost extends EditRecord
             Action::make('review')->label('Xem trước bài đã lưu')
                 ->icon('heroicon-o-eye')->color('gray')
                 ->url(fn () => PostResource::getUrl('review', ['record' => $this->getRecord()])),
-            DeleteAction::make()->label('Xóa vĩnh viễn')->databaseTransaction(),
+            PostActions::history(),
+            DeleteAction::make()->label('Đưa vào thùng rác')->databaseTransaction(),
         ];
     }
 }

@@ -106,6 +106,7 @@ class ReviewPost extends EditRecord
             $this->publishAction('publishReviewed'),
             PostActions::returnToDraft(),
             PostActions::archive(),
+            PostActions::history(),
         ];
     }
 
@@ -210,8 +211,8 @@ class ReviewPost extends EditRecord
             return [];
         }
         $entries = $batch['entries'] ?? [];
-        $posts = Post::whereIn('id', array_filter(array_column($entries, 'post_id')))
-            ->get(['id', 'slug', 'title', 'status', 'published_at'])->keyBy('id');
+        $posts = Post::withTrashed()->whereIn('id', array_filter(array_column($entries, 'post_id')))
+            ->get(['id', 'slug', 'title', 'status', 'published_at', 'deleted_at'])->keyBy('id');
 
         return array_map(function ($entry) use ($posts) {
             $entry['post'] = $posts->get($entry['post_id'] ?? null);

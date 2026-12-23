@@ -9,7 +9,7 @@
                         <div class="font-medium">{{ $entry['filename'] }}</div>
                         <div class="text-sm text-gray-500 dark:text-gray-400">
                             @if($entry['status'] === 'duplicate')
-                                Trùng tài liệu · Dùng bài hiện có
+                                {{ $entry['post']?->trashed() ? 'Trùng tài liệu · Bài đang trong thùng rác' : 'Trùng tài liệu · Dùng bài hiện có' }}
                             @elseif($entry['status'] === 'error')
                                 Lỗi nhập tài liệu
                             @else
@@ -21,7 +21,12 @@
                         @endforeach
                     </div>
                     @if($entry['post'])
-                        @if($entry['current'])
+                        @if($entry['post']->trashed())
+                            <x-filament::button tag="a" color="gray" size="sm"
+                                :href="\App\Filament\Resources\Posts\PostResource::getUrl('index', ['tab' => 'trash', 'search' => $entry['post']->slug])">
+                                Mở thùng rác
+                            </x-filament::button>
+                        @elseif($entry['current'])
                             <span class="text-sm font-semibold" aria-current="page">Đang xem</span>
                         @else
                             <x-filament::button tag="a" color="gray" size="sm"

@@ -125,17 +125,27 @@ Code còn chấp nhận một số slug cũ như tin-tuc-hoat-dong-khoa, khoa-ho
 | Nội dung & Tin tức | Posts, Categories, Events | Bài viết, chuyên mục, sự kiện |
 | Học thuật & Nghiên cứu | StudentProjects, ResearchProjects | Đồ án, công trình |
 | Liên hệ & Hợp tác | Partners, ConsultationRequests | Đối tác, hộp thư liên hệ |
-| Hệ thống | Users, SiteSettings | Tài khoản quản trị, cấu hình cổng thông tin |
+| Hệ thống | Users, SiteSettings, AdminAuditEntries | Tài khoản quản trị, cấu hình cổng thông tin, nhật ký chỉ đọc |
 
 Các Resource trên có trang list/create/edit; thao tác xóa tùy cấu hình page/table. Filament dùng Schema API phiên bản 5, không áp dụng nguyên mẫu Form API từ các hướng dẫn Filament 3.
 
 ### Quản lý bài viết và chuyên mục
 
 - `PostPublicationState` dùng chung cho dashboard, danh sách và trang duyệt. Bản nháp dùng `status=draft`; đã đăng đáp ứng `Post::published()`; hẹn giờ dùng `status=published` với `published_at` tương lai; lưu trữ dùng `status=archived`; bài có trạng thái không hợp lệ hoặc thiếu ngày đăng thuộc nhóm Cần kiểm tra. Không cần migration cho trạng thái lưu trữ.
-- Danh sách có các tab trạng thái, tìm theo tiêu đề/slug/tóm tắt và lọc chuyên mục, tác giả, nổi bật, khoảng ngày đăng. Dùng **Kiểm tra bài** để duyệt nội dung. Có thể gỡ bài hoặc hủy lịch về bản nháp, lưu trữ từng bài hoặc hàng loạt. Lưu trữ giữ nội dung và URL, gỡ bài khỏi public và sitemap. Khôi phục về bản nháp sẽ xóa thời điểm đăng cũ. Xóa vĩnh viễn yêu cầu bài đang lưu trữ và xác nhận; kiểm tra quyền từng bản ghi khi xóa hàng loạt. Lịch sử phiên bản và khôi phục sau xóa chưa có.
+- Danh sách có các tab trạng thái, tìm theo tiêu đề/slug/tóm tắt và lọc chuyên mục, tác giả, nổi bật, khoảng ngày đăng. Dùng **Kiểm tra bài** để duyệt nội dung. Có thể gỡ bài hoặc hủy lịch về bản nháp, lưu trữ từng bài hoặc hàng loạt. Lưu trữ giữ nội dung và URL, gỡ bài khỏi public và sitemap. Khôi phục về bản nháp sẽ xóa thời điểm đăng cũ.
+- **Thùng rác:** bài lưu trữ có thể được xóa mềm. Các bài trong thùng rác bị loại khỏi các truy vấn thông thường, URL và sitemap; vẫn giữ slug, dấu vân tay import, ảnh, tác giả và chuyên mục. Khôi phục đưa bài về bản nháp. Xóa vĩnh viễn chỉ thực hiện từng bài trong thùng rác, có xác nhận, xóa cả lịch sử phiên bản và giữ nhật ký quản trị. Không tự dọn ảnh hoặc thùng rác.
 - Khi tạo/sửa nội dung và xuất bản, `PostLifecycle` sử dụng bộ lọc HTML của preview. Khi chỉnh bài import, giữ wrapper của bố cục cũ nếu trình soạn thảo loại bỏ wrapper. Các bài cũ chưa chỉnh nội dung không được tự động chuyển đổi HTML.
 - `Category::SYSTEM_SLUGS` bảo vệ sáu slug chuẩn và bốn slug tương thích còn được controller/route sử dụng. Được đổi tên hiển thị nhưng không đổi slug hoặc xóa chuyên mục hệ thống. Chuyên mục tùy chỉnh chỉ xóa khi không có bài viết. Đổi tên không tự sinh lại slug đã tồn tại.
 - Tài khoản có bộ lọc vai trò/trạng thái, nút khóa và mở khóa qua service `AdminAccounts`. Các điều kiện bảo vệ tài khoản đang đăng nhập và thu hồi phiên được giữ nguyên.
+
+### Lịch sử chỉnh sửa và nhật ký quản trị
+
+- Migration `2026_12_23_000001_add_post_history_and_admin_audit.php` bổ sung `posts.deleted_at`, bảng `post_revisions` (snapshot nội dung và metadata), bảng `admin_audit_entries` (nhật ký). Không phục hồi module `activity_logs` cũ. Chạy migration mới trên môi trường đã xác nhận và sao lưu.
+- **Lịch sử chỉnh sửa** truy cập từ bảng bài viết, form sửa và trang duyệt. Observer lưu phiên bản khi tạo/import hoặc thay đổi trường nội dung/trạng thái. Bài có từ trước migration được ghi snapshot gốc trước thay đổi đầu tiên. Chỉ tăng lượt xem không tạo phiên bản. Lưu Post và phiên bản trong cùng giao dịch.
+- Trang lịch sử cho phép chọn phiên bản và so sánh với nội dung hiện tại qua hai iframe đã lọc HTML và sandbox. Khôi phục phiên bản giữ URL, tác giả, lượt xem và dấu vân tay hiện tại, đưa nội dung/chuyên mục/ảnh/SEO cũ về bản nháp. Nếu chuyên mục cũ đã bị xóa, giữ chuyên mục hiện tại. Phiên bản đang lưu vẫn nằm trong lịch sử.
+- **Hệ thống → Nhật ký quản trị** là bảng chỉ đọc dành cho admin hoạt động. Ghi thao tác tạo/import, cập nhật, xuất bản, hẹn giờ, lưu trữ, thùng rác, khôi phục, xóa vĩnh viễn bài, thay đổi chuyên mục/tài khoản/cấu hình và đăng nhập/đăng xuất Admin thành công. Nhật ký lưu định danh, tên người thực hiện, loại thao tác, thời gian và tên trường thay đổi. Không lưu mật khẩu, hash mật khẩu, cookie/session token, giá trị cấu hình, HTML bài viết hoặc dữ liệu liên hệ. Snapshot bài viết chỉ nằm trong bảng phiên bản, truy cập qua Admin.
+- Không sửa hàng loạt bài bằng query builder bỏ qua Eloquent events nếu cần ghi lịch sử. Đưa các bảng lịch sử và nhật ký vào quy trình backup. Chưa tự động xóa lịch sử hoặc đặt thời hạn lưu; cần thống nhất chính sách vận hành. Rollback migration này xóa hai bảng lịch sử/nhật ký, các bài trong thùng rác trở về trạng thái lưu trữ; sao lưu trước khi rollback.
+- Kiểm thử bằng `php vendor/bin/phpunit --filter="PostHistoryTest|OfficialSyncTest"`. Kiểm thử migration/rollback dùng SQLite riêng; chưa xác minh migration trên MySQL hosting.
 
 ### Phân quyền và liên hệ
 
@@ -154,7 +164,9 @@ Migrations là nguồn xác thực schema cho một database mới. Các bảng 
 | --- | --- | --- |
 | users | User | email unique, password, role, avatar, is_active |
 | categories | Category | name, slug unique, description, sort_order |
-| posts | Post | category_id, user_id, slug unique, excerpt, content HTML, thumbnail, status, is_featured, view_count, published_at, SEO |
+| posts | Post | category_id, user_id, slug unique, excerpt, content HTML, thumbnail, status, is_featured, view_count, published_at, SEO, dấu vân tay import unique, deleted_at |
+| post_revisions | PostRevision | post_id, actor_id nullable, snapshot JSON, event, changed_fields, restored_from_id, created_at |
+| admin_audit_entries | AdminAuditEntry | actor_id nullable, action, subject_type/id, details JSON không chứa giá trị nhạy cảm, created_at |
 | events | Event | slug unique, thời gian, địa điểm, status, registration_url |
 | student_projects | StudentProject | slug unique, problem_statement, solution, technologies CSV, team_members, academic_year, video/demo/github, is_featured/is_public |
 | research_projects | ResearchProject | slug unique, type, authors, year, publication, DOI URL, content, is_featured |
@@ -216,10 +228,10 @@ Hai luồng dùng `DocumentArticleImporter::import(UploadedFile, layoutStyle)` v
 | Kho học liệu (Resource) | Model/controller/view còn; chưa có route công khai; ResourceResource ẩn và canAccess=false; migration up xóa resources |
 | Media library | Model/Filament Resource còn; Resource ẩn và canAccess=false; migration up xóa media |
 | PostImage/gallery | Model và quan hệ còn; migration up xóa post_images |
-| ActivityLog | Model còn; migration up xóa activity_logs; không có admin resource audit trail hoạt động được xác nhận |
+| ActivityLog | Model cũ còn, migration up xóa activity_logs. Nhật ký hiện hành là module AdminAuditEntries dùng bảng admin_audit_entries mới. |
 | StudentProject–Lecturer | Quan hệ Lecturer::projects() còn nhưng migration student_projects không có lecturer_id |
 | API riêng | Không đăng ký routes/api.php trong bootstrap |
-| Kiểm thử nghiệp vụ | Hiện chỉ thấy hai test ví dụ cơ bản |
+| Kiểm thử nghiệp vụ | Có bộ Feature test SQLite độc lập cho CMS, import, quyền, lịch sử, thùng rác, đồng bộ và website công khai |
 
 Không kích hoạt các module cũ chỉ vì thấy file PHP. Nếu chủ dự án yêu cầu phục hồi, cần migration mới, quan hệ, routes, phân quyền, UI, test; kiểm tra dữ liệu thực tế và tránh sửa migration đã chạy trên server.
 
@@ -339,6 +351,7 @@ Khi tiếp tục phát triển, **đọc README trước**, sau đó chỉ đọ
 | Thay trang chủ | HomeController.php; resources/views/pages/home/index.blade.php |
 | Thay chương trình đào tạo | routes/web.php (curriculum); pages/curriculum/index.blade.php; Category/Post; sync service |
 | Sửa bài viết, tìm kiếm, phân loại | PostController.php; Post.php; Category.php; pages/posts/; Filament/Resources/Posts/ |
+| Lịch sử bài viết, thùng rác, nhật ký | Post.php; PostHistoryObserver.php; PostHistory.php; AdminModelObserver.php; AdminAudit.php; Posts/Pages/HistoryPost.php; AdminAuditEntries/ |
 | Import Word/HTML/Markdown | DocumentArticleImporter.php; Posts/Pages/ListPosts.php; Posts/Schemas/PostForm.php; pages/posts/show.blade.php |
 | Sự kiện / dự án / nghiên cứu / đối tác | Controller tương ứng; model; pages/events, projects, research, partners; Filament Resource |
 | Liên hệ và hộp thư | ContactController.php; routes/web.php; ConsultationRequest.php; pages/contact/; ConsultationRequests/ |

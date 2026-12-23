@@ -35,6 +35,9 @@ class ListPosts extends ListRecords
                 ->badge(fn () => Post::inPublicationState($state)->count())
                 ->modifyQueryUsing(fn (Builder $query) => $query->inPublicationState($state));
         }
+        $tabs['trash'] = Tab::make('Thùng rác')
+            ->badge(fn () => Post::onlyTrashed()->count())
+            ->modifyQueryUsing(fn (Builder $query) => $query->onlyTrashed());
 
         return $tabs;
     }
@@ -157,10 +160,12 @@ class ListPosts extends ListRecords
                     $review = $firstDraft;
                     if (! $review) {
                         $duplicateId = collect($entries)->firstWhere('status', 'duplicate')['post_id'] ?? null;
-                        $review = $duplicateId ? Post::find($duplicateId) : null;
+                        $review = $duplicateId ? Post::withTrashed()->find($duplicateId) : null;
                     }
                     if ($review) {
-                        $this->redirect(PostResource::getUrl('review', ['record' => $review]));
+                        $this->redirect($review->trashed()
+                            ? PostResource::getUrl('index', ['tab' => 'trash', 'search' => $review->slug])
+                            : PostResource::getUrl('review', ['record' => $review]));
                     }
                 }),
 

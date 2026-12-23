@@ -17,6 +17,7 @@ final class PostActions
     {
         return Action::make('review')->label('Kiểm tra bài')
             ->icon('heroicon-o-eye')
+            ->visible(fn (Post $record) => ! $record->trashed())
             ->url(fn (Post $record) => PostResource::getUrl('review', ['record' => $record]));
     }
 
@@ -24,7 +25,7 @@ final class PostActions
     {
         return Action::make('archive')->label('Lưu trữ')
             ->icon('heroicon-o-archive-box')->color('gray')
-            ->visible(fn (Post $record) => $record->status !== 'archived')
+            ->visible(fn (Post $record) => ! $record->trashed() && $record->status !== 'archived')
             ->requiresConfirmation()
             ->modalHeading('Lưu trữ bài viết')
             ->modalDescription('Bài sẽ được gỡ khỏi website và không xuất hiện trong sitemap. Nội dung, ảnh và đường dẫn được giữ để có thể đưa về bản nháp.')
@@ -45,7 +46,7 @@ final class PostActions
                 default => 'Chuyển về bản nháp',
             })
             ->icon('heroicon-o-arrow-uturn-left')->color('warning')
-            ->visible(fn (Post $record) => $record->status !== 'draft')
+            ->visible(fn (Post $record) => ! $record->trashed() && $record->status !== 'draft')
             ->requiresConfirmation()
             ->modalDescription('Bài sẽ trở về bản nháp và bỏ thời điểm xuất bản cũ. Hãy kiểm tra trước khi đăng lại.')
             ->modalSubmitActionLabel('Xác nhận')
@@ -53,6 +54,14 @@ final class PostActions
                 app(PostLifecycle::class)->returnToDraft(auth()->user(), $record);
                 Notification::make()->success()->title('Đã chuyển về bản nháp')->send();
             });
+    }
+
+    public static function history(): Action
+    {
+        return Action::make('history')->label('Lịch sử chỉnh sửa')
+            ->icon('heroicon-o-clock')->color('gray')
+            ->visible(fn (Post $record) => ! $record->trashed())
+            ->url(fn (Post $record) => PostResource::getUrl('history', ['record' => $record]));
     }
 
     public static function bulkArchive(): BulkAction

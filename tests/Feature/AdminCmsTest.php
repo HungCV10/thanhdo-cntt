@@ -146,7 +146,7 @@ class AdminCmsTest extends TestCase
         $this->assertSame('draft', $third->fresh()->status);
         Livewire::test(ListPosts::class)->selectTableRecords([$first, $third])
             ->callAction(TestAction::make('delete')->table()->bulk());
-        $this->assertModelMissing($first);
+        $this->assertSoftDeleted($first);
         $this->assertModelExists($third);
         $this->assertModelExists($second);
     }
